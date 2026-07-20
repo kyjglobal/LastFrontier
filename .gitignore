@@ -1,0 +1,32 @@
+# Gradle
+.gradle/
+build/
+**/build/
+
+# Java
+*.class
+hs_err_pid*
+
+# IDE
+.idea/
+**/.idea/
+*.iml
+.vscode/
+out/
+
+# Local test runs
+run/
+runs/
+
+# Built binaries
+*.jar
+
+# Keep Gradle wrapper jars tracked if they exist.
+!gradle/wrapper/gradle-wrapper.jar
+
+# Logs
+*.log
+
+# Windows files
+Thumbs.db
+[Dd]esktop.ini
