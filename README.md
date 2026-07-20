@@ -1,0 +1,3 @@
+# LastFrontier
+
+Minecraft Plugin Development
