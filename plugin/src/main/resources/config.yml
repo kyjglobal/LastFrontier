@@ -1,0 +1,8 @@
+# LastFrontier base configuration.
+# Feature-specific values will be added as each vertical slice is implemented.
+
+settings:
+  debug: false
+
+game:
+  world: world

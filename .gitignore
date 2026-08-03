@@ -1,0 +1,97 @@
+# Gradle
+.gradle/
+build/
+**/build/
+gradle-app.setting
+.gradletasknamecache
+
+# Keep the Gradle wrapper executable jar tracked.
+!gradle-wrapper.jar
+!gradle/wrapper/gradle-wrapper.jar
+
+# Java
+*.class
+hs_err_pid*
+replay_pid*
+
+# IDE
+.idea/
+.idea_modules/
+*.iml
+*.ipr
+*.iws
+.vscode/
+out/
+atlassian-ide-plugin.xml
+
+# Local run directories
+run/
+runs/
+
+# Minecraft server runtime files
+.arclight/
+libraries/
+logs/
+crash-reports/
+world/
+world_nether/
+world_the_end/
+plugins/
+mods/
+config/
+defaultconfigs/
+
+eula.txt
+server.properties
+bukkit.yml
+spigot.yml
+paper.yml
+paper-global.yml
+paper-world-defaults.yml
+arclight.conf
+commands.yml
+permissions.yml
+help.yml
+ops.json
+whitelist.json
+banned-ips.json
+banned-players.json
+usercache.json
+
+# Local LastFrontier server and client mod runtime
+server/tacz/
+server/user_jvm_args.txt
+client-mods/
+
+# Built and downloaded archives
+*.jar
+*.war
+*.nar
+*.ear
+*.zip
+*.tar.gz
+*.rar
+
+# Keep wrapper jar exceptions after the general jar rule too.
+!gradle-wrapper.jar
+!gradle/wrapper/gradle-wrapper.jar
+
+# Logs
+*.log
+
+# OS files
+.DS_Store
+Thumbs.db
+Thumbs.db:encryptable
+ehthumbs.db
+ehthumbs_vista.db
+[Dd]esktop.ini
+$RECYCLE.BIN/
+*.lnk
+
+# Temporary files
+*~
+.fuse_hidden*
+.directory
+.Trash-*
+.nfs*

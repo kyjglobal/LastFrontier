@@ -1,0 +1,6 @@
+name: LastFrontier
+version: '${version}'
+main: org.plugin.lastfrontier.LastFrontier
+api-version: '1.20'
+description: Core battle royale systems for the LastFrontier server.
+load: POSTWORLD
