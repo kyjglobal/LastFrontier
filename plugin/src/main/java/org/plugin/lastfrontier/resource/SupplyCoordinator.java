@@ -14,6 +14,8 @@ import org.bukkit.NamespacedKey;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.block.Chest;
+import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.scheduler.BukkitTask;
@@ -212,18 +214,37 @@ public final class SupplyCoordinator {
       block.setType(Material.AIR, false);
       throw new IllegalStateException("Placed supply block did not become a chest");
     }
-    chest.getBlockInventory().clear();
+    Inventory snapshotInventory = chest.getSnapshotInventory();
+    snapshotInventory.clear();
     chest
         .getPersistentDataContainer()
         .set(supplyMarker, PersistentDataType.BYTE, (byte) 1);
     List<SupplyRoll> rolls = lootGenerator.generate(settings.items(), random);
     for (SupplyRoll roll : rolls) {
-      chest
-          .getBlockInventory()
-          .setItem(roll.slot(), new org.bukkit.inventory.ItemStack(roll.material(), roll.amount()));
+      snapshotInventory.setItem(roll.slot(), new ItemStack(roll.material(), roll.amount()));
     }
-    chest.update(true, false);
+    if (!chest.update(true, false)) {
+      block.setType(Material.AIR, false);
+      throw new IllegalStateException("Failed to apply supply chest state");
+    }
+    if (!(block.getState() instanceof Chest placedChest)
+        || !containsExpectedLoot(placedChest.getBlockInventory(), rolls)) {
+      block.setType(Material.AIR, false);
+      throw new IllegalStateException("Supply chest contents were not persisted");
+    }
     return rolls;
+  }
+
+  private boolean containsExpectedLoot(Inventory inventory, List<SupplyRoll> rolls) {
+    for (SupplyRoll roll : rolls) {
+      ItemStack item = inventory.getItem(roll.slot());
+      if (item == null
+          || item.getType() != roll.material()
+          || item.getAmount() != roll.amount()) {
+        return false;
+      }
+    }
+    return true;
   }
 
   private void requirePrepared() {
