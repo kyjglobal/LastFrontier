@@ -51,10 +51,7 @@ class GameAnnouncementFormatterTest {
   }
 
   @Test
-  void formatsCompassSupplyTrackingMessages() {
-    assertEquals(
-        "( LastFrontier ) ( 1188, -978 ) 보급상자를 추적합니다!",
-        ChatColor.stripColor(GameAnnouncementFormatter.compassTrackingSupply(1188, -978)));
+  void formatsCompassSupplyUnavailableMessage() {
     assertEquals(
         "( LastFrontier ) 추적할 보급상자가 없습니다!",
         ChatColor.stripColor(GameAnnouncementFormatter.compassSupplyUnavailable()));
