@@ -12,6 +12,7 @@ import org.bukkit.WorldBorder;
 import org.bukkit.scheduler.BukkitTask;
 import org.plugin.lastfrontier.game.GameTaskRegistry;
 import org.plugin.lastfrontier.game.GameTaskRegistry.CancellableTask;
+import org.plugin.lastfrontier.message.GameAnnouncementFormatter;
 import org.bukkit.plugin.java.JavaPlugin;
 
 /** Applies the pure border plan to Bukkit and guarantees restoration after each game. */
@@ -229,6 +230,7 @@ public final class BorderCoordinator {
       } else {
         border.setSize(update.transitionTargetSize(), update.transitionSeconds());
       }
+      Bukkit.broadcastMessage(GameAnnouncementFormatter.borderShrinking());
       logger.info(
           "World border transition started toward size "
               + update.transitionTargetSize()

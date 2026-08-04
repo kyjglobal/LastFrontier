@@ -7,7 +7,6 @@ import java.util.Optional;
 import java.util.Random;
 import java.util.logging.Level;
 import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
 import org.bukkit.HeightMap;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -23,6 +22,7 @@ import org.plugin.lastfrontier.border.BorderPoint;
 import org.plugin.lastfrontier.border.BorderUiState;
 import org.plugin.lastfrontier.border.BorderZone;
 import org.plugin.lastfrontier.game.GameTaskRegistry;
+import org.plugin.lastfrontier.message.GameAnnouncementFormatter;
 
 /** Creates configured supply chests on safe terrain and cleans up game-owned blocks. */
 public final class SupplyCoordinator {
@@ -108,7 +108,8 @@ public final class SupplyCoordinator {
         lastLocation = location.clone();
         lastRolls = rolls;
         Bukkit.broadcastMessage(
-            formatAnnouncement(location.getBlockX(), location.getBlockZ()));
+            GameAnnouncementFormatter.supplySpawned(
+                location.getBlockX(), location.getBlockZ()));
         return Optional.of(location.clone());
       }
     }
@@ -183,19 +184,6 @@ public final class SupplyCoordinator {
         + last
         + ", loot="
         + loot;
-  }
-
-  static String formatAnnouncement(int x, int z) {
-    return ChatColor.RED
-        + "|< 배틀로얄 >| "
-        + ChatColor.WHITE
-        + "< "
-        + x
-        + ", "
-        + z
-        + " >"
-        + ChatColor.GRAY
-        + " 에 보급이 소환되었습니다!";
   }
 
   private Optional<Location> resolveSurface(BorderPoint point) {
