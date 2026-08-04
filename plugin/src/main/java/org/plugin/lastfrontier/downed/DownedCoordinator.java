@@ -1,11 +1,13 @@
 package org.plugin.lastfrontier.downed;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.logging.Level;
 import org.bukkit.Bukkit;
@@ -13,6 +15,9 @@ import org.bukkit.ChatColor;
 import org.bukkit.Location;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
+import org.bukkit.boss.BarColor;
+import org.bukkit.boss.BarStyle;
+import org.bukkit.boss.BossBar;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitTask;
@@ -39,6 +44,8 @@ public final class DownedCoordinator implements ActionBarOverrideProvider {
   private final GameTaskRegistry taskRegistry;
   private final DownedService service;
   private final DownedUiComposer uiComposer = new DownedUiComposer();
+  private final Map<UUID, BossBar> reviveBossBars = new LinkedHashMap<>();
+  private final Set<UUID> unavailableReviveBossBars = new HashSet<>();
   private DownedTicker ticker;
   private boolean prepared;
 
@@ -62,6 +69,7 @@ public final class DownedCoordinator implements ActionBarOverrideProvider {
     if (prepared) {
       throw new IllegalStateException("Downed runtime is already prepared");
     }
+    clearAllReviveBossBars();
     service.clear();
     prepared = true;
   }
@@ -85,6 +93,7 @@ public final class DownedCoordinator implements ActionBarOverrideProvider {
     if (ticker != null) {
       ticker.cancel();
     }
+    clearAllReviveBossBars();
     for (Participant participant : participants.all()) {
       Player player = Bukkit.getPlayer(participant.getUniqueId());
       if (player != null && player.isOnline()) {
@@ -162,7 +171,7 @@ public final class DownedCoordinator implements ActionBarOverrideProvider {
   }
 
   public void handleQuit(Player player) {
-    service.cancelReviveFor(player.getUniqueId());
+    cancelReviveFor(player.getUniqueId());
   }
 
   public boolean startRevive(Player reviver, Player target) {
@@ -179,6 +188,7 @@ public final class DownedCoordinator implements ActionBarOverrideProvider {
             origin.getY(),
             origin.getZ());
     if (started) {
+      syncReviveBossBar(target.getUniqueId());
       reviver.sendMessage(
           ChatColor.RED
               + "( LastFrontier ) "
@@ -190,7 +200,10 @@ public final class DownedCoordinator implements ActionBarOverrideProvider {
   }
 
   public void cancelReviveFor(UUID playerId) {
-    service.cancelReviveFor(playerId);
+    Optional<ReviveSession> session = service.reviveForPlayer(playerId);
+    if (service.cancelReviveFor(playerId)) {
+      session.ifPresent(value -> clearReviveBossBar(value.targetId()));
+    }
   }
 
   @Override
@@ -198,12 +211,8 @@ public final class DownedCoordinator implements ActionBarOverrideProvider {
     if (!prepared) {
       return Optional.empty();
     }
-    Optional<ReviveSession> session = service.reviveForPlayer(playerId);
-    if (session.isPresent()) {
-      return Optional.of(
-          uiComposer.reviving(
-              service.reviveProgressPercent(playerId),
-              service.reviveRemainingSeconds(playerId)));
+    if (service.reviveForPlayer(playerId).isPresent()) {
+      return Optional.empty();
     }
     if (!service.isDowned(playerId)) {
       return Optional.empty();
@@ -271,6 +280,7 @@ public final class DownedCoordinator implements ActionBarOverrideProvider {
 
   private void finalizeEliminations(Map<UUID, UUID> rewardIds, List<UUID> targetIds) {
     for (UUID targetId : targetIds) {
+      clearReviveBossBar(targetId);
       service.removeDowned(targetId);
       Player target = Bukkit.getPlayer(targetId);
       if (target != null && target.isOnline()) {
@@ -305,7 +315,7 @@ public final class DownedCoordinator implements ActionBarOverrideProvider {
   private void tick() {
     for (ReviveSession session : new ArrayList<>(service.reviveSessions())) {
       if (!isReviveValid(session)) {
-        service.cancelReviveFor(session.targetId());
+        cancelReviveFor(session.targetId());
       }
     }
     Map<UUID, UUID> rewardIds =
@@ -317,6 +327,7 @@ public final class DownedCoordinator implements ActionBarOverrideProvider {
     for (ReviveCompletion completion : result.revived()) {
       completeRevive(completion);
     }
+    syncReviveBossBars();
     for (DownedRecord record : service.records()) {
       Player player = Bukkit.getPlayer(record.targetId());
       if (player != null && player.isOnline() && !player.isDead()) {
@@ -364,6 +375,7 @@ public final class DownedCoordinator implements ActionBarOverrideProvider {
   }
 
   private void completeRevive(ReviveCompletion completion) {
+    clearReviveBossBar(completion.targetId());
     Participant participant = participants.find(completion.targetId()).orElse(null);
     if (participant == null || participant.getState() != ParticipantState.DOWNED) {
       return;
@@ -410,6 +422,86 @@ public final class DownedCoordinator implements ActionBarOverrideProvider {
           .getLogger()
           .log(Level.WARNING, "Failed to restore downed pose for " + player.getName(), exception);
     }
+  }
+
+  private void syncReviveBossBars() {
+    List<UUID> activeTargets =
+        service.reviveSessions().stream().map(ReviveSession::targetId).toList();
+    for (UUID targetId : new ArrayList<>(reviveBossBars.keySet())) {
+      if (!activeTargets.contains(targetId)) {
+        clearReviveBossBar(targetId);
+      }
+    }
+    for (UUID targetId : activeTargets) {
+      syncReviveBossBar(targetId);
+    }
+  }
+
+  private void syncReviveBossBar(UUID targetId) {
+    ReviveSession session = service.reviveForTarget(targetId).orElse(null);
+    if (session == null) {
+      clearReviveBossBar(targetId);
+      return;
+    }
+    if (unavailableReviveBossBars.contains(targetId)) {
+      return;
+    }
+    try {
+      ReviveBossBarView view =
+          uiComposer.reviveBossBar(
+              service.reviveRemainingTicks(targetId), service.reviveProgress(targetId));
+      BossBar bossBar = reviveBossBars.get(targetId);
+      if (bossBar == null) {
+        bossBar = Bukkit.createBossBar("", BarColor.YELLOW, BarStyle.SOLID);
+        reviveBossBars.put(targetId, bossBar);
+      }
+      bossBar.setTitle(
+          (view.completing() ? ChatColor.GREEN : ChatColor.YELLOW) + view.title());
+      bossBar.setColor(view.completing() ? BarColor.GREEN : BarColor.YELLOW);
+      bossBar.setProgress(view.progress());
+      bossBar.setVisible(true);
+      addBossBarViewer(bossBar, session.reviverId());
+      addBossBarViewer(bossBar, session.targetId());
+    } catch (RuntimeException exception) {
+      clearReviveBossBar(targetId);
+      unavailableReviveBossBars.add(targetId);
+      plugin
+          .getLogger()
+          .log(
+              Level.WARNING,
+              "Revive boss bar is unavailable for target " + targetId + ".",
+              exception);
+    }
+  }
+
+  private void addBossBarViewer(BossBar bossBar, UUID playerId) {
+    Player player = Bukkit.getPlayer(playerId);
+    if (player != null && player.isOnline() && !bossBar.getPlayers().contains(player)) {
+      bossBar.addPlayer(player);
+    }
+  }
+
+  private void clearReviveBossBar(UUID targetId) {
+    unavailableReviveBossBars.remove(targetId);
+    BossBar bossBar = reviveBossBars.remove(targetId);
+    if (bossBar != null) {
+      try {
+        bossBar.setVisible(false);
+        bossBar.removeAll();
+      } catch (RuntimeException exception) {
+        plugin
+            .getLogger()
+            .log(Level.WARNING, "Failed to clear revive boss bar for " + targetId + ".", exception);
+      }
+    }
+  }
+
+  private void clearAllReviveBossBars() {
+    for (UUID targetId : new ArrayList<>(reviveBossBars.keySet())) {
+      clearReviveBossBar(targetId);
+    }
+    reviveBossBars.clear();
+    unavailableReviveBossBars.clear();
   }
 
   private final class DownedTicker implements Runnable, GameTaskRegistry.CancellableTask {

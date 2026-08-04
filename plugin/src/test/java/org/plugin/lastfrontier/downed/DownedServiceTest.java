@@ -36,9 +36,15 @@ class DownedServiceTest {
     service.putDown(target, UUID.randomUUID());
     assertTrue(service.startRevive(reviver, target, WORLD_ID, 0, 64, 0));
 
+    assertEquals(0.0, service.reviveProgress(target));
+    assertEquals(160, service.reviveRemainingTicks(target));
+
     for (int tick = 0; tick < 79; tick++) {
       assertTrue(service.advance().revived().isEmpty());
     }
+
+    assertEquals(0.9875, service.reviveProgress(target));
+    assertEquals(2, service.reviveRemainingTicks(target));
 
     DownedTickResult result = service.advance();
 

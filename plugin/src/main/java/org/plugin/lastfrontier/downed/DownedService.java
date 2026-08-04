@@ -108,28 +108,21 @@ public final class DownedService {
     return (record.remainingTicks() + 19) / 20;
   }
 
-  public int reviveProgressPercent(UUID playerId) {
+  public double reviveProgress(UUID playerId) {
     return reviveForPlayer(playerId)
         .map(
             session ->
-                (int)
-                    Math.min(
-                        100L,
-                        Math.round(
-                            session.elapsedTicks()
-                                * 100.0
-                                / settings.reviveDurationTicks())))
-        .orElse(0);
+                Math.min(
+                    1.0,
+                    session.elapsedTicks() / (double) settings.reviveDurationTicks()))
+        .orElse(0.0);
   }
 
-  public int reviveRemainingSeconds(UUID playerId) {
+  public int reviveRemainingTicks(UUID playerId) {
     return reviveForPlayer(playerId)
         .map(
-            session -> {
-              int ticks =
-                  Math.max(0, settings.reviveDurationTicks() - session.elapsedTicks());
-              return (ticks + 19) / 20;
-            })
+            session ->
+                Math.max(0, settings.reviveDurationTicks() - session.elapsedTicks()))
         .orElse(0);
   }
 
