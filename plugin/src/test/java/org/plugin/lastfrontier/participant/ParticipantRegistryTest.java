@@ -38,4 +38,21 @@ class ParticipantRegistryTest {
     assertNull(participant.getTeamId());
     assertTrue(participant.isConnected());
   }
+
+  @Test
+  void diagnosticSummaryCountsConnectionsAndStates() {
+    ParticipantRegistry registry = new ParticipantRegistry();
+    Participant alive = registry.registerInitial(UUID.randomUUID(), "alive", 1);
+    Participant eliminated = registry.registerInitial(UUID.randomUUID(), "out", 2);
+    eliminated.setState(ParticipantState.ELIMINATED);
+    registry.markDisconnected(eliminated.getUniqueId());
+
+    String summary = registry.statusSummary();
+
+    assertTrue(summary.contains("participants=2"));
+    assertTrue(summary.contains("connected=1"));
+    assertTrue(summary.contains("ALIVE=1"));
+    assertTrue(summary.contains("ELIMINATED=1"));
+    assertTrue(alive.isConnected());
+  }
 }

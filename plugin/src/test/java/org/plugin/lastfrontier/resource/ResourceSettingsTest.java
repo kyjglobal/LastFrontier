@@ -34,7 +34,8 @@ class ResourceSettingsTest {
   @Test
   void rejectsDuplicateSupplySlotsAndUnknownMaterials() {
     String prefix =
-        "interval-seconds: 240\nlocation-attempts: 64\nborder-margin: 10\nitems:\n";
+        "enabled: true\ninitial-delay-seconds: 240\ninterval-seconds: 240\n"
+            + "location-attempts: 64\nborder-margin: 10\nitems:\n";
     String duplicate =
         prefix
             + "  - {slot: 0, material: BLAZE_ROD, min: 1, max: 1}\n"
@@ -44,6 +45,26 @@ class ResourceSettingsTest {
 
     assertThrows(IllegalArgumentException.class, () -> SupplySettings.from(yaml(duplicate)));
     assertThrows(IllegalArgumentException.class, () -> SupplySettings.from(yaml(unknown)));
+  }
+
+  @Test
+  void rejectsWrongScalarTypesInsteadOfUsingFallbackValues() {
+    String supply =
+        "enabled: 'true'\n"
+            + "initial-delay-seconds: 240\n"
+            + "interval-seconds: 240\n"
+            + "location-attempts: 64\n"
+            + "border-margin: 10\n"
+            + "items: []\n";
+    String loot =
+        "block-drops:\n"
+            + "  IRON_ORE:\n"
+            + "    material: IRON_INGOT\n"
+            + "    min: one\n"
+            + "    max: 5\n";
+
+    assertThrows(IllegalArgumentException.class, () -> SupplySettings.from(yaml(supply)));
+    assertThrows(IllegalArgumentException.class, () -> LootSettings.from(yaml(loot)));
   }
 
   @Test
