@@ -30,6 +30,8 @@ import org.plugin.lastfrontier.management.DiagnosticService;
 import org.plugin.lastfrontier.management.GameStartValidator;
 import org.plugin.lastfrontier.management.ManagementSettings;
 import org.plugin.lastfrontier.management.RecoveryCoordinator;
+import org.plugin.lastfrontier.loot.LootCrateCoordinator;
+import org.plugin.lastfrontier.loot.LootCrateListener;
 import org.plugin.lastfrontier.participant.ParticipantListener;
 import org.plugin.lastfrontier.participant.ParticipantRegistry;
 import org.plugin.lastfrontier.resource.BlockDropListener;
@@ -59,6 +61,7 @@ public final class LastFrontier extends JavaPlugin {
   private CompassCoordinator compassCoordinator;
   private StartingKitService startingKitService;
   private RecoveryCoordinator recoveryCoordinator;
+  private LootCrateCoordinator lootCrateCoordinator;
   private DiagnosticService diagnosticService;
   private GameStartValidator gameStartValidator;
   private ParticipantRegistry participantRegistry;
@@ -123,6 +126,7 @@ public final class LastFrontier extends JavaPlugin {
         new BorderCoordinator(this, worldName, borderSettings, taskRegistry, new Random());
     combatCoordinator =
         new CombatCoordinator(this, combatSettings, participantRegistry, new Random());
+    lootCrateCoordinator = new LootCrateCoordinator(this);
     matchCoordinator =
         new MatchCoordinator(
             this, participantRegistry, teamCoordinator, taskRegistry, matchSettings);
@@ -169,6 +173,7 @@ public final class LastFrontier extends JavaPlugin {
             BorderPoint initialCenter = borderCoordinator.getInitialCenter();
             teamCoordinator.prepareGame(initialCenter.x(), initialCenter.z());
             combatCoordinator.prepareGame();
+            lootCrateCoordinator.prepareGame();
             downedCoordinator.prepareGame();
             supplyCoordinator.prepareGame();
             compassCoordinator.prepareGame();
@@ -205,6 +210,12 @@ public final class LastFrontier extends JavaPlugin {
             failure =
                 runCleanupStep(
                     "LF-RESET-DOWNED", "downed runtime", downedCoordinator::resetGame, failure);
+            failure =
+                runCleanupStep(
+                    "LF-RESET-LOOT-CRATES",
+                    "loot crates",
+                    lootCrateCoordinator::resetGame,
+                    failure);
             failure = runCleanupStep("LF-RESET-UI", "game UI", uiCoordinator::resetGame, failure);
             failure =
                 runCleanupStep(
@@ -240,6 +251,7 @@ public final class LastFrontier extends JavaPlugin {
     gameManager = new GameManager(taskRegistry, lifecycle);
     matchCoordinator.bindGameManager(gameManager);
     matchCoordinator.bindResultListener(uiCoordinator::showResult);
+    matchCoordinator.bindEliminationListener(lootCrateCoordinator::handleElimination);
     diagnosticService =
         new DiagnosticService(
             gameManager,
@@ -287,6 +299,8 @@ public final class LastFrontier extends JavaPlugin {
         new CombatListener(gameManager, combatCoordinator), this);
     getServer().getPluginManager().registerEvents(
         new DownedListener(gameManager, downedCoordinator, combatCoordinator), this);
+    getServer().getPluginManager().registerEvents(
+        new LootCrateListener(lootCrateCoordinator), this);
     getServer().getPluginManager().registerEvents(
         new UiListener(gameManager, uiCoordinator), this);
     getServer().getPluginManager().registerEvents(

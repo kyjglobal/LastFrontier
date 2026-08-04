@@ -28,7 +28,9 @@ public final class MatchCoordinator {
   private GameManager gameManager;
   private RegisteredBukkitTask endingTask;
   private Consumer<MatchOutcome> resultListener = ignored -> {};
+  private Consumer<UUID> eliminationListener = ignored -> {};
   private boolean resultListenerBound;
+  private boolean eliminationListenerBound;
 
   public MatchCoordinator(
       JavaPlugin plugin,
@@ -58,6 +60,14 @@ public final class MatchCoordinator {
     resultListenerBound = true;
   }
 
+  public void bindEliminationListener(Consumer<UUID> eliminationListener) {
+    if (eliminationListenerBound) {
+      throw new IllegalStateException("Elimination listener is already bound");
+    }
+    this.eliminationListener = Objects.requireNonNull(eliminationListener, "eliminationListener");
+    eliminationListenerBound = true;
+  }
+
   public void startGame() {
     cancelEndingTask();
     service.start();
@@ -80,6 +90,16 @@ public final class MatchCoordinator {
   public EliminationBatchResult eliminateAll(Collection<UUID> uniqueIds) {
     EliminationBatchResult result = service.eliminateAll(uniqueIds);
     for (UUID uniqueId : result.eliminatedIds()) {
+      try {
+        eliminationListener.accept(uniqueId);
+      } catch (RuntimeException exception) {
+        plugin
+            .getLogger()
+            .log(
+                Level.SEVERE,
+                "Elimination side effects failed for " + uniqueId + "; match state will continue.",
+                exception);
+      }
       teamCoordinator.applyElimination(uniqueId);
       String name =
           Bukkit.getOfflinePlayer(uniqueId).getName() == null
