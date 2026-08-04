@@ -29,7 +29,9 @@ public record LootSettings(Map<Material, BlockDropRule> blockDrops) {
       if (rule == null) {
         throw new IllegalArgumentException("loot rule must be a section: " + blockName);
       }
-      Material result = Material.matchMaterial(rule.getString("material", ""));
+      Object rawResult = rule.get("material");
+      Material result =
+          rawResult instanceof String materialName ? Material.matchMaterial(materialName) : null;
       if (result == null) {
         throw new IllegalArgumentException("unknown result material for " + blockName);
       }
@@ -37,12 +39,22 @@ public record LootSettings(Map<Material, BlockDropRule> blockDrops) {
           block,
           new BlockDropRule(
               result,
-              new AmountRange(rule.getInt("min", 1), rule.getInt("max", 1))));
+              new AmountRange(requiredInteger(rule, "min"), requiredInteger(rule, "max"))));
     }
     return new LootSettings(drops);
   }
 
   public Optional<BlockDropRule> find(Material block) {
     return Optional.ofNullable(blockDrops.get(block));
+  }
+
+  private static int requiredInteger(ConfigurationSection section, String path) {
+    Object value = section.get(path);
+    if (!(value instanceof Number number)
+        || !Double.isFinite(number.doubleValue())
+        || number.doubleValue() != Math.rint(number.doubleValue())) {
+      throw new IllegalArgumentException("loot value '" + path + "' must be an integer");
+    }
+    return number.intValue();
   }
 }

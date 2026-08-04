@@ -2,6 +2,7 @@ package org.plugin.lastfrontier;
 
 import java.util.logging.Level;
 import java.util.Random;
+import org.bukkit.Bukkit;
 import org.bukkit.command.PluginCommand;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.plugin.lastfrontier.border.BorderConfigurationLoader;
@@ -15,6 +16,11 @@ import org.plugin.lastfrontier.game.GameTaskRegistry;
 import org.plugin.lastfrontier.match.MatchCoordinator;
 import org.plugin.lastfrontier.match.MatchListener;
 import org.plugin.lastfrontier.match.MatchSettings;
+import org.plugin.lastfrontier.management.ConfigurationValidator;
+import org.plugin.lastfrontier.management.DiagnosticService;
+import org.plugin.lastfrontier.management.GameStartValidator;
+import org.plugin.lastfrontier.management.ManagementSettings;
+import org.plugin.lastfrontier.management.RecoveryCoordinator;
 import org.plugin.lastfrontier.participant.ParticipantListener;
 import org.plugin.lastfrontier.participant.ParticipantRegistry;
 import org.plugin.lastfrontier.resource.BlockDropListener;
@@ -40,12 +46,17 @@ public final class LastFrontier extends JavaPlugin {
   private UiCoordinator uiCoordinator;
   private SupplyCoordinator supplyCoordinator;
   private StartingKitService startingKitService;
+  private RecoveryCoordinator recoveryCoordinator;
+  private DiagnosticService diagnosticService;
+  private GameStartValidator gameStartValidator;
+  private ParticipantRegistry participantRegistry;
   private TeamSettings teamSettings;
   private BorderSettings borderSettings;
   private MatchSettings matchSettings;
   private UiSettings uiSettings;
   private SupplySettings supplySettings;
   private LootSettings lootSettings;
+  private ManagementSettings managementSettings;
 
   @Override
   public void onEnable() {
@@ -61,7 +72,7 @@ public final class LastFrontier extends JavaPlugin {
               + " enabled on " + getServer().getName()
               + " (Bukkit " + getServer().getBukkitVersion() + ").");
     } catch (RuntimeException exception) {
-      getLogger().log(Level.SEVERE, "LastFrontier failed to start safely.", exception);
+      getLogger().log(Level.SEVERE, "[LF-BOOT-001] LastFrontier failed to start safely.", exception);
       getServer().getPluginManager().disablePlugin(this);
     }
   }
@@ -72,7 +83,8 @@ public final class LastFrontier extends JavaPlugin {
       try {
         gameManager.shutdown();
       } catch (RuntimeException exception) {
-        getLogger().log(Level.SEVERE, "LastFrontier cleanup completed with errors.", exception);
+        getLogger().log(
+            Level.SEVERE, "[LF-SHUTDOWN-001] LastFrontier cleanup completed with errors.", exception);
       }
     }
     getLogger().info("LastFrontier disabled. Runtime state has been released.");
@@ -80,8 +92,9 @@ public final class LastFrontier extends JavaPlugin {
 
   private void initializeGameSystems() {
     GameTaskRegistry taskRegistry = new GameTaskRegistry();
-    ParticipantRegistry participantRegistry = new ParticipantRegistry();
+    participantRegistry = new ParticipantRegistry();
     String worldName = getConfig().getString("game.world", "").trim();
+    gameStartValidator = new GameStartValidator(worldName, managementSettings);
     teamCoordinator =
         new TeamCoordinator(this, worldName, teamSettings, new Random(), participantRegistry);
     borderCoordinator =
@@ -113,6 +126,7 @@ public final class LastFrontier extends JavaPlugin {
           @Override
           public void onPreparing() {
             getLogger().info("Game state changed to PREPARING.");
+            recoveryCoordinator.beginGame(Bukkit.getOnlinePlayers());
             borderCoordinator.prepareGame();
             BorderPoint initialCenter = borderCoordinator.getInitialCenter();
             teamCoordinator.prepareGame(initialCenter.x(), initialCenter.z());
@@ -146,47 +160,26 @@ public final class LastFrontier extends JavaPlugin {
           public void onResetting() {
             getLogger().info("Game state changed to RESETTING.");
             RuntimeException failure = null;
-            try {
-              uiCoordinator.resetGame();
-            } catch (RuntimeException exception) {
-              failure = exception;
-            }
-            try {
-              supplyCoordinator.resetGame();
-            } catch (RuntimeException exception) {
-              if (failure == null) {
-                failure = exception;
-              } else {
-                failure.addSuppressed(exception);
-              }
-            }
-            try {
-              matchCoordinator.resetGame();
-            } catch (RuntimeException exception) {
-              if (failure == null) {
-                failure = exception;
-              } else {
-                failure.addSuppressed(exception);
-              }
-            }
-            try {
-              teamCoordinator.resetGame();
-            } catch (RuntimeException exception) {
-              if (failure == null) {
-                failure = exception;
-              } else {
-                failure.addSuppressed(exception);
-              }
-            }
-            try {
-              borderCoordinator.resetGame();
-            } catch (RuntimeException exception) {
-              if (failure == null) {
-                failure = exception;
-              } else {
-                failure.addSuppressed(exception);
-              }
-            }
+            failure = runCleanupStep("LF-RESET-UI", "game UI", uiCoordinator::resetGame, failure);
+            failure =
+                runCleanupStep(
+                    "LF-RESET-SUPPLY", "supply runtime", supplyCoordinator::resetGame, failure);
+            failure =
+                runCleanupStep(
+                    "LF-RESET-MATCH", "match runtime", matchCoordinator::resetGame, failure);
+            failure =
+                runCleanupStep(
+                    "LF-RESET-TEAM", "participant and team runtime", teamCoordinator::resetGame, failure);
+            failure =
+                runCleanupStep(
+                    "LF-RESET-BORDER", "world border", borderCoordinator::resetGame, failure);
+            boolean runtimeRestoreSucceeded = failure == null;
+            failure =
+                runCleanupStep(
+                    "LF-RESET-RECOVERY",
+                    "durable recovery point",
+                    () -> recoveryCoordinator.completeGame(runtimeRestoreSucceeded),
+                    failure);
             if (failure != null) {
               throw failure;
             }
@@ -196,6 +189,18 @@ public final class LastFrontier extends JavaPlugin {
     gameManager = new GameManager(taskRegistry, lifecycle);
     matchCoordinator.bindGameManager(gameManager);
     matchCoordinator.bindResultListener(uiCoordinator::showResult);
+    diagnosticService =
+        new DiagnosticService(
+            gameManager,
+            managementSettings,
+            gameStartValidator,
+            participantRegistry,
+            teamCoordinator,
+            borderCoordinator,
+            matchCoordinator,
+            uiCoordinator,
+            supplyCoordinator,
+            recoveryCoordinator);
 
     PluginCommand command = getCommand("lf");
     if (command == null) {
@@ -211,12 +216,16 @@ public final class LastFrontier extends JavaPlugin {
             matchCoordinator,
             uiCoordinator,
             supplyCoordinator,
-            startingKitService);
+            startingKitService,
+            gameStartValidator,
+            diagnosticService,
+            managementSettings);
     command.setExecutor(commandHandler);
     command.setTabCompleter(commandHandler);
     getServer()
         .getPluginManager()
-        .registerEvents(new ParticipantListener(gameManager, teamCoordinator), this);
+        .registerEvents(
+            new ParticipantListener(gameManager, teamCoordinator, recoveryCoordinator), this);
     getServer().getPluginManager().registerEvents(
         new MatchListener(gameManager, matchCoordinator), this);
     getServer().getPluginManager().registerEvents(
@@ -228,15 +237,48 @@ public final class LastFrontier extends JavaPlugin {
   }
 
   private void validateConfiguration() {
-    String worldName = getConfig().getString("game.world", "").trim();
-    if (worldName.isEmpty()) {
-      throw new IllegalStateException("Configuration value 'game.world' must not be blank.");
+    try {
+      ConfigurationValidator.validateMain(getConfig());
+      String worldName = getConfig().getString("game.world", "").trim();
+      if (worldName.isEmpty()) {
+        throw new IllegalStateException("Configuration value 'game.world' must not be blank.");
+      }
+      if (getServer().getWorld(worldName) == null) {
+        throw new IllegalStateException("Configured game world is not loaded: " + worldName);
+      }
+      managementSettings = ManagementSettings.from(getConfig());
+      teamSettings = TeamSettings.from(getConfig());
+      matchSettings = MatchSettings.from(getConfig());
+      uiSettings = UiSettings.from(getConfig());
+      recoveryCoordinator = new RecoveryCoordinator(this, worldName);
+      recoveryCoordinator.initialize();
+      borderSettings = BorderConfigurationLoader.load(this);
+      supplySettings = ResourceConfigurationLoader.loadSupply(this);
+      lootSettings = ResourceConfigurationLoader.loadLoot(this);
+    } catch (RuntimeException exception) {
+      getLogger().log(
+          Level.SEVERE,
+          "[LF-CONFIG-001] Configuration validation failed: " + exception.getMessage(),
+          exception);
+      throw exception;
     }
-    teamSettings = TeamSettings.from(getConfig());
-    matchSettings = MatchSettings.from(getConfig());
-    uiSettings = UiSettings.from(getConfig());
-    borderSettings = BorderConfigurationLoader.load(this);
-    supplySettings = ResourceConfigurationLoader.loadSupply(this);
-    lootSettings = ResourceConfigurationLoader.loadLoot(this);
+  }
+
+  private RuntimeException runCleanupStep(
+      String code, String component, Runnable action, RuntimeException previousFailure) {
+    try {
+      action.run();
+      return previousFailure;
+    } catch (RuntimeException exception) {
+      getLogger().log(
+          Level.SEVERE,
+          '[' + code + "] Failed to reset " + component + "; remaining cleanup will continue.",
+          exception);
+      if (previousFailure == null) {
+        return exception;
+      }
+      previousFailure.addSuppressed(exception);
+      return previousFailure;
+    }
   }
 }

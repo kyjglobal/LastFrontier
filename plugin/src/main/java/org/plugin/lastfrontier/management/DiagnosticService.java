@@ -1,0 +1,78 @@
+package org.plugin.lastfrontier.management;
+
+import java.util.List;
+import java.util.Objects;
+import org.bukkit.Bukkit;
+import org.plugin.lastfrontier.border.BorderCoordinator;
+import org.plugin.lastfrontier.game.GameManager;
+import org.plugin.lastfrontier.match.MatchCoordinator;
+import org.plugin.lastfrontier.participant.ParticipantRegistry;
+import org.plugin.lastfrontier.resource.SupplyCoordinator;
+import org.plugin.lastfrontier.team.TeamCoordinator;
+import org.plugin.lastfrontier.ui.UiCoordinator;
+
+/** Produces a compact administrator-only snapshot of every active game subsystem. */
+public final class DiagnosticService {
+
+  private final GameManager gameManager;
+  private final ManagementSettings settings;
+  private final GameStartValidator startValidator;
+  private final ParticipantRegistry participants;
+  private final TeamCoordinator teams;
+  private final BorderCoordinator border;
+  private final MatchCoordinator match;
+  private final UiCoordinator ui;
+  private final SupplyCoordinator supply;
+  private final RecoveryCoordinator recovery;
+
+  public DiagnosticService(
+      GameManager gameManager,
+      ManagementSettings settings,
+      GameStartValidator startValidator,
+      ParticipantRegistry participants,
+      TeamCoordinator teams,
+      BorderCoordinator border,
+      MatchCoordinator match,
+      UiCoordinator ui,
+      SupplyCoordinator supply,
+      RecoveryCoordinator recovery) {
+    this.gameManager = Objects.requireNonNull(gameManager, "gameManager");
+    this.settings = Objects.requireNonNull(settings, "settings");
+    this.startValidator = Objects.requireNonNull(startValidator, "startValidator");
+    this.participants = Objects.requireNonNull(participants, "participants");
+    this.teams = Objects.requireNonNull(teams, "teams");
+    this.border = Objects.requireNonNull(border, "border");
+    this.match = Objects.requireNonNull(match, "match");
+    this.ui = Objects.requireNonNull(ui, "ui");
+    this.supply = Objects.requireNonNull(supply, "supply");
+    this.recovery = Objects.requireNonNull(recovery, "recovery");
+  }
+
+  public List<String> snapshot() {
+    boolean worldLoaded = Bukkit.getWorld(startValidator.worldName()) != null;
+    return List.of(
+        "state="
+            + gameManager.getState()
+            + ", tasks="
+            + gameManager.getRegisteredTaskCount()
+            + ", debug="
+            + settings.debugEnabled(),
+        "world="
+            + startValidator.worldName()
+            + ", loaded="
+            + worldLoaded
+            + ", online="
+            + Bukkit.getOnlinePlayers().size()
+            + ", allowed="
+            + settings.minimumPlayers()
+            + "-"
+            + settings.maximumPlayers(),
+        participants.statusSummary(),
+        teams.rosterSummary(),
+        border.statusSummary(),
+        match.statusSummary(),
+        ui.statusSummary(),
+        supply.statusSummary(),
+        recovery.statusSummary());
+  }
+}

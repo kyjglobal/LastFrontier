@@ -20,8 +20,12 @@ public record BorderSettings(
   public BorderSettings {
     validateRange(minCenterX, maxCenterX, "initial-center X");
     validateRange(minCenterZ, maxCenterZ, "initial-center Z");
-    if (warningDistance < 0 || warningTimeSeconds < 0) {
-      throw new IllegalArgumentException("border warning values must not be negative");
+    if (warningDistance < 0 || warningDistance > 10_000) {
+      throw new IllegalArgumentException("border warning-distance must be between 0 and 10000");
+    }
+    if (warningTimeSeconds < 0 || warningTimeSeconds > 86_400) {
+      throw new IllegalArgumentException(
+          "border warning-time-seconds must be between 0 and 86400");
     }
     if (!Double.isFinite(damageBuffer) || damageBuffer < 0.0) {
       throw new IllegalArgumentException("border damage-buffer must be finite and non-negative");
@@ -55,14 +59,14 @@ public record BorderSettings(
               integer(entry, "shrink-seconds")));
     }
     return new BorderSettings(
-        configuration.getDouble("initial-center.min-x"),
-        configuration.getDouble("initial-center.max-x"),
-        configuration.getDouble("initial-center.min-z"),
-        configuration.getDouble("initial-center.max-z"),
-        configuration.getInt("warning-distance", 5),
-        configuration.getInt("warning-time-seconds", 15),
-        configuration.getDouble("damage-buffer", 5.0),
-        configuration.getDouble("damage-amount", 0.2),
+        requiredNumber(configuration, "initial-center.min-x").doubleValue(),
+        requiredNumber(configuration, "initial-center.max-x").doubleValue(),
+        requiredNumber(configuration, "initial-center.min-z").doubleValue(),
+        requiredNumber(configuration, "initial-center.max-z").doubleValue(),
+        requiredInteger(configuration, "warning-distance"),
+        requiredInteger(configuration, "warning-time-seconds"),
+        requiredNumber(configuration, "damage-buffer").doubleValue(),
+        requiredNumber(configuration, "damage-amount").doubleValue(),
         stages);
   }
 
@@ -83,6 +87,22 @@ public record BorderSettings(
       throw new IllegalArgumentException("border stage '" + key + "' must be an integer");
     }
     return (int) value;
+  }
+
+  private static Number requiredNumber(YamlConfiguration configuration, String path) {
+    Object value = configuration.get(path);
+    if (!(value instanceof Number number) || !Double.isFinite(number.doubleValue())) {
+      throw new IllegalArgumentException("border value '" + path + "' must be a finite number");
+    }
+    return number;
+  }
+
+  private static int requiredInteger(YamlConfiguration configuration, String path) {
+    Number number = requiredNumber(configuration, path);
+    if (number.doubleValue() != Math.rint(number.doubleValue())) {
+      throw new IllegalArgumentException("border value '" + path + "' must be an integer");
+    }
+    return number.intValue();
   }
 
   private static void validateRange(double minimum, double maximum, String name) {

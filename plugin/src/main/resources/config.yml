@@ -3,6 +3,10 @@ settings:
 
 game:
   world: world
+  # Production default is 2. Set to 0 only for unattended integration-test servers.
+  min-players: 2
+  # Both participant limits support at most 100 players.
+  max-players: 100
   # Time between announcing the result and restoring the game state. Range: 0-300.
   end-delay-seconds: 10
 

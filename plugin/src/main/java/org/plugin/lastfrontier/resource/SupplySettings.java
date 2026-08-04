@@ -42,11 +42,11 @@ public record SupplySettings(
     List<SupplyLootEntry> items =
         configuration.getMapList("items").stream().map(SupplySettings::item).toList();
     return new SupplySettings(
-        configuration.getBoolean("enabled", true),
-        configuration.getInt("initial-delay-seconds", 240),
-        configuration.getInt("interval-seconds", 240),
-        configuration.getInt("location-attempts", 64),
-        configuration.getDouble("border-margin", 10.0),
+        requiredBoolean(configuration, "enabled"),
+        requiredInteger(configuration, "initial-delay-seconds"),
+        requiredInteger(configuration, "interval-seconds"),
+        requiredInteger(configuration, "location-attempts"),
+        requiredNumber(configuration, "border-margin").doubleValue(),
         items);
   }
 
@@ -72,10 +72,35 @@ public record SupplySettings(
 
   static Material material(Map<?, ?> values, String key) {
     Object value = values.get(key);
-    Material material = value == null ? null : Material.matchMaterial(value.toString());
+    Material material = value instanceof String text ? Material.matchMaterial(text) : null;
     if (material == null) {
       throw new IllegalArgumentException("unknown material in configuration: " + value);
     }
     return material;
+  }
+
+  private static boolean requiredBoolean(YamlConfiguration configuration, String path) {
+    Object value = configuration.get(path);
+    if (!(value instanceof Boolean result)) {
+      throw new IllegalArgumentException("configuration value '" + path + "' must be a boolean");
+    }
+    return result;
+  }
+
+  private static Number requiredNumber(YamlConfiguration configuration, String path) {
+    Object value = configuration.get(path);
+    if (!(value instanceof Number number) || !Double.isFinite(number.doubleValue())) {
+      throw new IllegalArgumentException(
+          "configuration value '" + path + "' must be a finite number");
+    }
+    return number;
+  }
+
+  private static int requiredInteger(YamlConfiguration configuration, String path) {
+    Number number = requiredNumber(configuration, path);
+    if (number.doubleValue() != Math.rint(number.doubleValue())) {
+      throw new IllegalArgumentException("configuration value '" + path + "' must be an integer");
+    }
+    return number.intValue();
   }
 }

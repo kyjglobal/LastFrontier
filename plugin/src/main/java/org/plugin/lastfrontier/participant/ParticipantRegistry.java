@@ -6,6 +6,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /** Owns participants independently of Bukkit connection objects. */
 public final class ParticipantRegistry {
@@ -55,6 +56,27 @@ public final class ParticipantRegistry {
 
   public int size() {
     return participants.size();
+  }
+
+  public String statusSummary() {
+    long connected = participants.values().stream().filter(Participant::isConnected).count();
+    String states =
+        participants.values().stream()
+            .collect(
+                Collectors.groupingBy(
+                    participant -> participant.getState().name(),
+                    LinkedHashMap::new,
+                    Collectors.counting()))
+            .entrySet()
+            .stream()
+            .map(entry -> entry.getKey() + "=" + entry.getValue())
+            .collect(Collectors.joining(",", "{", "}"));
+    return "participants="
+        + participants.size()
+        + ", connected="
+        + connected
+        + ", states="
+        + states;
   }
 
   public void clear() {

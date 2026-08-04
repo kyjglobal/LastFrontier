@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.logging.Level;
 import java.util.Optional;
+import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
@@ -17,6 +18,10 @@ import org.plugin.lastfrontier.border.BorderCoordinator;
 import org.plugin.lastfrontier.game.GameManager;
 import org.plugin.lastfrontier.game.GameState;
 import org.plugin.lastfrontier.match.MatchCoordinator;
+import org.plugin.lastfrontier.management.DiagnosticService;
+import org.plugin.lastfrontier.management.GameStartCheck;
+import org.plugin.lastfrontier.management.GameStartValidator;
+import org.plugin.lastfrontier.management.ManagementSettings;
 import org.plugin.lastfrontier.team.TeamCoordinator;
 import org.plugin.lastfrontier.resource.StartingKitService;
 import org.plugin.lastfrontier.resource.SupplyCoordinator;
@@ -25,8 +30,9 @@ import org.plugin.lastfrontier.ui.UiCoordinator;
 /** Handles administrator commands for the current battle royale game. */
 public final class LastFrontierCommand implements CommandExecutor, TabCompleter {
 
+  private static final String ADMIN_PERMISSION = "lastfrontier.admin";
   private static final List<String> SUBCOMMANDS =
-      List.of("start", "stop", "status", "border", "supply", "kit");
+      List.of("start", "stop", "status", "debug", "border", "supply", "kit");
   private static final List<String> BORDER_SUBCOMMANDS = List.of("status", "next");
   private static final List<String> SUPPLY_SUBCOMMANDS = List.of("spawn", "status");
   private static final List<String> KIT_SUBCOMMANDS = List.of("edit", "give", "status");
@@ -39,6 +45,9 @@ public final class LastFrontierCommand implements CommandExecutor, TabCompleter 
   private final UiCoordinator uiCoordinator;
   private final SupplyCoordinator supplyCoordinator;
   private final StartingKitService startingKitService;
+  private final GameStartValidator gameStartValidator;
+  private final DiagnosticService diagnosticService;
+  private final ManagementSettings managementSettings;
 
   public LastFrontierCommand(
       LastFrontier plugin,
@@ -48,7 +57,10 @@ public final class LastFrontierCommand implements CommandExecutor, TabCompleter 
       MatchCoordinator matchCoordinator,
       UiCoordinator uiCoordinator,
       SupplyCoordinator supplyCoordinator,
-      StartingKitService startingKitService) {
+      StartingKitService startingKitService,
+      GameStartValidator gameStartValidator,
+      DiagnosticService diagnosticService,
+      ManagementSettings managementSettings) {
     this.plugin = plugin;
     this.gameManager = gameManager;
     this.teamCoordinator = teamCoordinator;
@@ -57,17 +69,25 @@ public final class LastFrontierCommand implements CommandExecutor, TabCompleter 
     this.uiCoordinator = uiCoordinator;
     this.supplyCoordinator = supplyCoordinator;
     this.startingKitService = startingKitService;
+    this.gameStartValidator = gameStartValidator;
+    this.diagnosticService = diagnosticService;
+    this.managementSettings = managementSettings;
   }
 
   @Override
   public boolean onCommand(
       CommandSender sender, Command command, String label, String[] arguments) {
+    if (!sender.hasPermission(ADMIN_PERMISSION)) {
+      sender.sendMessage(ChatColor.RED + "이 명령을 실행할 관리자 권한이 없습니다.");
+      return true;
+    }
     try {
       if (arguments.length == 1) {
         return switch (arguments[0].toLowerCase(Locale.ROOT)) {
           case "start" -> startGame(sender);
           case "stop" -> stopGame(sender);
           case "status" -> showStatus(sender);
+          case "debug" -> showDebug(sender);
           default -> {
             sendUsage(sender, label);
             yield true;
@@ -109,7 +129,18 @@ public final class LastFrontierCommand implements CommandExecutor, TabCompleter 
       return true;
     } catch (RuntimeException exception) {
       plugin.getLogger().log(
-          Level.SEVERE, "Failed to execute /" + label + ' ' + String.join(" ", arguments), exception);
+          Level.SEVERE,
+          "[LF-CMD-001] Command failed: sender="
+              + sender.getName()
+              + ", state="
+              + gameManager.getState()
+              + ", command=/"
+              + label
+              + ' '
+              + String.join(" ", arguments)
+              + ", debug="
+              + managementSettings.debugEnabled(),
+          exception);
       sender.sendMessage(
           ChatColor.RED + "명령 처리 중 오류가 발생했습니다. 게임 상태는 안전하게 정리됩니다.");
       return true;
@@ -119,6 +150,9 @@ public final class LastFrontierCommand implements CommandExecutor, TabCompleter 
   @Override
   public List<String> onTabComplete(
       CommandSender sender, Command command, String alias, String[] arguments) {
+    if (!sender.hasPermission(ADMIN_PERMISSION)) {
+      return List.of();
+    }
     if (arguments.length == 1) {
       return matching(SUBCOMMANDS, arguments[0]);
     }
@@ -135,9 +169,30 @@ public final class LastFrontierCommand implements CommandExecutor, TabCompleter 
   }
 
   private boolean startGame(CommandSender sender) {
-    if (!gameManager.startGame()) {
+    if (gameManager.getState().isActive()) {
       sender.sendMessage(
           ChatColor.YELLOW + "이미 게임이 진행 중입니다. 현재 상태: " + gameManager.getState());
+      return true;
+    }
+    int onlinePlayers = Bukkit.getOnlinePlayers().size();
+    GameStartCheck startCheck =
+        gameStartValidator.validate(
+            onlinePlayers, Bukkit.getWorld(gameStartValidator.worldName()) != null);
+    if (!startCheck.allowed()) {
+      plugin
+          .getLogger()
+          .warning(
+              "[LF-START-001] Game start rejected: state="
+                  + gameManager.getState()
+                  + ", online="
+                  + onlinePlayers
+                  + ", reason="
+                  + startCheck.reason());
+      sender.sendMessage(ChatColor.YELLOW + "게임을 시작할 수 없습니다: " + startCheck.reason());
+      return true;
+    }
+    if (!gameManager.startGame()) {
+      sender.sendMessage(ChatColor.YELLOW + "게임 시작 상태가 변경되어 요청을 처리하지 못했습니다.");
       return true;
     }
     sender.sendMessage(
@@ -187,6 +242,14 @@ public final class LastFrontierCommand implements CommandExecutor, TabCompleter 
             + uiCoordinator.statusSummary()
             + " | "
             + supplyCoordinator.statusSummary());
+    return true;
+  }
+
+  private boolean showDebug(CommandSender sender) {
+    sender.sendMessage(ChatColor.GOLD + "LastFrontier 관리자 진단");
+    for (String line : diagnosticService.snapshot()) {
+      sender.sendMessage(ChatColor.GRAY + " - " + ChatColor.WHITE + line);
+    }
     return true;
   }
 
@@ -279,6 +342,6 @@ public final class LastFrontierCommand implements CommandExecutor, TabCompleter 
         ChatColor.YELLOW
             + "사용법: /"
             + label
-            + " <start|stop|status|border <status|next>|supply <spawn|status>|kit <edit|give|status>>");
+            + " <start|stop|status|debug|border <status|next>|supply <spawn|status>|kit <edit|give|status>>");
   }
 }

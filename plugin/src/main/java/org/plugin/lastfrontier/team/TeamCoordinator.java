@@ -59,7 +59,6 @@ public final class TeamCoordinator {
   private final SafeSpawnFinder safeSpawnFinder = new SafeSpawnFinder();
   private final Random random;
   private final Map<UUID, PlayerSnapshot> snapshots = new HashMap<>();
-  private final Map<UUID, PlayerSnapshot> pendingRestores = new HashMap<>();
   private final Map<Integer, Team> scoreboardTeams = new LinkedHashMap<>();
   private final Map<Integer, Location> teamSpawns = new LinkedHashMap<>();
   private Scoreboard gameScoreboard;
@@ -103,7 +102,6 @@ public final class TeamCoordinator {
     onlinePlayers.sort(Comparator.comparing(Player::getUniqueId));
 
     for (Player player : onlinePlayers) {
-      applyPendingRestore(player);
       snapshots.put(player.getUniqueId(), PlayerSnapshot.capture(player));
     }
 
@@ -137,7 +135,6 @@ public final class TeamCoordinator {
     for (Map.Entry<UUID, PlayerSnapshot> entry : new ArrayList<>(snapshots.entrySet())) {
       Player player = Bukkit.getPlayer(entry.getKey());
       if (player == null || !player.isOnline()) {
-        pendingRestores.put(entry.getKey(), entry.getValue());
         continue;
       }
       try {
@@ -171,7 +168,6 @@ public final class TeamCoordinator {
   }
 
   public void handleJoin(Player player, boolean gameActive) {
-    applyPendingRestore(player);
     if (!gameActive || !prepared) {
       return;
     }
@@ -329,14 +325,6 @@ public final class TeamCoordinator {
     Team team = scoreboardTeams.get(teamId);
     if (team != null) {
       team.removeEntry(participant.getPlayerName());
-    }
-  }
-
-  private void applyPendingRestore(Player player) {
-    PlayerSnapshot snapshot = pendingRestores.remove(player.getUniqueId());
-    if (snapshot != null) {
-      snapshot.restore(player);
-      player.sendMessage(ChatColor.GREEN + "이전 게임 시작 전 상태가 복구되었습니다.");
     }
   }
 
