@@ -7,7 +7,7 @@ load: POSTWORLD
 commands:
   lf:
     description: Controls the LastFrontier game lifecycle.
-    usage: /lf <start|stop|status>
+    usage: /lf <start|stop|status|border>
     permission: lastfrontier.admin
 permissions:
   lastfrontier.admin:

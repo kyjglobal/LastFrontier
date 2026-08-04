@@ -1,0 +1,37 @@
+# LastFrontier world border configuration.
+# The stage values preserve the effective behavior of the original Skript.
+
+initial-center:
+  min-x: -1000.0
+  max-x: 1000.0
+  min-z: -1000.0
+  max-z: 1000.0
+
+warning-distance: 5
+warning-time-seconds: 15
+damage-buffer: 5.0
+damage-amount: 0.2
+
+# shrink-seconds is the synchronized center-move and size-change time to the next stage.
+stages:
+  - size: 2500.0
+    wait-seconds: 500
+    shrink-seconds: 143
+  - size: 2000.0
+    wait-seconds: 500
+    shrink-seconds: 143
+  - size: 1500.0
+    wait-seconds: 420
+    shrink-seconds: 143
+  - size: 1000.0
+    wait-seconds: 180
+    shrink-seconds: 143
+  - size: 500.0
+    wait-seconds: 100
+    shrink-seconds: 114
+  - size: 100.0
+    wait-seconds: 50
+    shrink-seconds: 26
+  - size: 10.0
+    wait-seconds: 0
+    shrink-seconds: 0

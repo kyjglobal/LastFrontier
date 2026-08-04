@@ -74,6 +74,10 @@ public final class TeamCoordinator {
   }
 
   public void prepareGame() {
+    prepareGame(settings.centerX(), settings.centerZ());
+  }
+
+  public void prepareGame(double centerX, double centerZ) {
     if (prepared) {
       throw new IllegalStateException("Team runtime is already prepared");
     }
@@ -83,7 +87,7 @@ public final class TeamCoordinator {
       throw new IllegalStateException("Configured game world is not loaded: " + worldName);
     }
 
-    Map<Integer, Location> resolvedSpawns = resolveSpawns(world);
+    Map<Integer, Location> resolvedSpawns = resolveSpawns(world, centerX, centerZ);
     List<Player> onlinePlayers = new ArrayList<>(Bukkit.getOnlinePlayers());
     onlinePlayers.sort(Comparator.comparing(Player::getUniqueId));
 
@@ -196,12 +200,12 @@ public final class TeamCoordinator {
         + ", sizes={" + sizes + "}";
   }
 
-  private Map<Integer, Location> resolveSpawns(World world) {
+  private Map<Integer, Location> resolveSpawns(World world, double centerX, double centerZ) {
     Map<Integer, HorizontalPoint> targets =
         spawnPointCalculator.calculate(
             settings.teamCount(),
-            settings.centerX(),
-            settings.centerZ(),
+            centerX,
+            centerZ,
             settings.spawnRadius(),
             settings.angleOffsetDegrees());
     Map<Integer, Location> resolved = new LinkedHashMap<>();

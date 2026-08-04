@@ -4,6 +4,10 @@ import java.util.logging.Level;
 import java.util.Random;
 import org.bukkit.command.PluginCommand;
 import org.bukkit.plugin.java.JavaPlugin;
+import org.plugin.lastfrontier.border.BorderConfigurationLoader;
+import org.plugin.lastfrontier.border.BorderCoordinator;
+import org.plugin.lastfrontier.border.BorderPoint;
+import org.plugin.lastfrontier.border.BorderSettings;
 import org.plugin.lastfrontier.command.LastFrontierCommand;
 import org.plugin.lastfrontier.game.GameLifecycle;
 import org.plugin.lastfrontier.game.GameManager;
@@ -16,7 +20,9 @@ public final class LastFrontier extends JavaPlugin {
 
   private GameManager gameManager;
   private TeamCoordinator teamCoordinator;
+  private BorderCoordinator borderCoordinator;
   private TeamSettings teamSettings;
+  private BorderSettings borderSettings;
 
   @Override
   public void onEnable() {
@@ -53,18 +59,23 @@ public final class LastFrontier extends JavaPlugin {
     GameTaskRegistry taskRegistry = new GameTaskRegistry();
     String worldName = getConfig().getString("game.world", "").trim();
     teamCoordinator = new TeamCoordinator(this, worldName, teamSettings, new Random());
+    borderCoordinator =
+        new BorderCoordinator(this, worldName, borderSettings, taskRegistry, new Random());
     GameLifecycle lifecycle =
         new GameLifecycle() {
           @Override
           public void onPreparing() {
             getLogger().info("Game state changed to PREPARING.");
-            teamCoordinator.prepareGame();
+            borderCoordinator.prepareGame();
+            BorderPoint initialCenter = borderCoordinator.getInitialCenter();
+            teamCoordinator.prepareGame(initialCenter.x(), initialCenter.z());
           }
 
           @Override
           public void onStarted() {
             getLogger().info("Game state changed to RUNNING.");
             teamCoordinator.markRunning();
+            borderCoordinator.startGame();
           }
 
           @Override
@@ -75,7 +86,24 @@ public final class LastFrontier extends JavaPlugin {
           @Override
           public void onResetting() {
             getLogger().info("Game state changed to RESETTING.");
-            teamCoordinator.resetGame();
+            RuntimeException failure = null;
+            try {
+              teamCoordinator.resetGame();
+            } catch (RuntimeException exception) {
+              failure = exception;
+            }
+            try {
+              borderCoordinator.resetGame();
+            } catch (RuntimeException exception) {
+              if (failure == null) {
+                failure = exception;
+              } else {
+                failure.addSuppressed(exception);
+              }
+            }
+            if (failure != null) {
+              throw failure;
+            }
           }
         };
 
@@ -87,7 +115,7 @@ public final class LastFrontier extends JavaPlugin {
     }
 
     LastFrontierCommand commandHandler =
-        new LastFrontierCommand(this, gameManager, teamCoordinator);
+        new LastFrontierCommand(this, gameManager, teamCoordinator, borderCoordinator);
     command.setExecutor(commandHandler);
     command.setTabCompleter(commandHandler);
     getServer()
@@ -101,5 +129,6 @@ public final class LastFrontier extends JavaPlugin {
       throw new IllegalStateException("Configuration value 'game.world' must not be blank.");
     }
     teamSettings = TeamSettings.from(getConfig());
+    borderSettings = BorderConfigurationLoader.load(this);
   }
 }
