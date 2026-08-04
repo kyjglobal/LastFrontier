@@ -1,6 +1,7 @@
 package org.plugin.lastfrontier.ui;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -8,6 +9,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.Test;
 
 class UiSettingsTest {
+
+  @Test
+  void usesFiveSecondDangerWarningIntervalByDefault() {
+    assertEquals(100, UiSettings.DEFAULT_BORDER_DANGER_WARNING_INTERVAL_TICKS);
+  }
 
   @Test
   void acceptsSupportedRefreshRange() {
