@@ -27,6 +27,7 @@ class BorderRuntimeTest {
     assertEquals(BorderPhase.SHRINKING, transition.phase());
     assertEquals(50.0, transition.transitionTargetSize());
     assertEquals(1, transition.transitionSeconds());
+    assertEquals(20, transition.remainingTicks());
 
     for (int tick = 1; tick < 10; tick++) {
       assertEquals(BorderPhase.SHRINKING, runtime.tick().phase());
@@ -35,6 +36,7 @@ class BorderRuntimeTest {
     assertEquals(BorderPhase.SHRINKING, halfway.phase());
     assertEquals(75.0, halfway.currentSize());
     assertEquals(new BorderPoint(12.5, -6.25), halfway.center());
+    assertEquals(10, halfway.remainingTicks());
     for (int tick = 11; tick < 20; tick++) {
       assertEquals(BorderPhase.SHRINKING, runtime.tick().phase());
     }
