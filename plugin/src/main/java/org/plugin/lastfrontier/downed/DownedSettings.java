@@ -4,18 +4,18 @@ import org.bukkit.configuration.ConfigurationSection;
 
 /** Validated timings and ranges for the downed and revive system. */
 public record DownedSettings(
-    int bleedoutSeconds,
-    int bleedoutStackPenaltySeconds,
-    int minimumBleedoutSeconds,
+    int survivalSeconds,
+    int survivalStackPenaltySeconds,
+    int minimumSurvivalSeconds,
     int reviveDurationSeconds,
     double reviveRangeBlocks,
     double reviveHealthRatio,
     double movementSpeedMultiplier,
     int updateTicks) {
 
-  public static final int DEFAULT_BLEEDOUT_SECONDS = 60;
-  public static final int DEFAULT_BLEEDOUT_STACK_PENALTY_SECONDS = 10;
-  public static final int DEFAULT_MINIMUM_BLEEDOUT_SECONDS = 10;
+  public static final int DEFAULT_SURVIVAL_SECONDS = 60;
+  public static final int DEFAULT_SURVIVAL_STACK_PENALTY_SECONDS = 10;
+  public static final int DEFAULT_MINIMUM_SURVIVAL_SECONDS = 30;
   public static final int DEFAULT_REVIVE_DURATION_SECONDS = 5;
   public static final double DEFAULT_REVIVE_RANGE_BLOCKS = 2.0;
   public static final double DEFAULT_REVIVE_HEALTH_RATIO = 0.30;
@@ -23,16 +23,16 @@ public record DownedSettings(
   public static final int DEFAULT_UPDATE_TICKS = 2;
 
   public DownedSettings {
-    if (bleedoutSeconds < 1 || bleedoutSeconds > 3_600) {
-      throw new IllegalArgumentException("downed.bleedout-seconds must be between 1 and 3600");
+    if (survivalSeconds < 1 || survivalSeconds > 3_600) {
+      throw new IllegalArgumentException("downed.survival-seconds must be between 1 and 3600");
     }
-    if (bleedoutStackPenaltySeconds < 0 || bleedoutStackPenaltySeconds > 3_600) {
+    if (survivalStackPenaltySeconds < 0 || survivalStackPenaltySeconds > 3_600) {
       throw new IllegalArgumentException(
-          "downed.bleedout-stack-penalty-seconds must be between 0 and 3600");
+          "downed.survival-stack-penalty-seconds must be between 0 and 3600");
     }
-    if (minimumBleedoutSeconds < 1 || minimumBleedoutSeconds > bleedoutSeconds) {
+    if (minimumSurvivalSeconds < 1 || minimumSurvivalSeconds > survivalSeconds) {
       throw new IllegalArgumentException(
-          "downed.minimum-bleedout-seconds must be between 1 and downed.bleedout-seconds");
+          "downed.minimum-survival-seconds must be between 1 and downed.survival-seconds");
     }
     if (reviveDurationSeconds < 1 || reviveDurationSeconds > 300) {
       throw new IllegalArgumentException(
@@ -63,12 +63,12 @@ public record DownedSettings(
 
   public static DownedSettings from(ConfigurationSection configuration) {
     return new DownedSettings(
-        configuration.getInt("downed.bleedout-seconds", DEFAULT_BLEEDOUT_SECONDS),
+        configuration.getInt("downed.survival-seconds", DEFAULT_SURVIVAL_SECONDS),
         configuration.getInt(
-            "downed.bleedout-stack-penalty-seconds",
-            DEFAULT_BLEEDOUT_STACK_PENALTY_SECONDS),
+            "downed.survival-stack-penalty-seconds",
+            DEFAULT_SURVIVAL_STACK_PENALTY_SECONDS),
         configuration.getInt(
-            "downed.minimum-bleedout-seconds", DEFAULT_MINIMUM_BLEEDOUT_SECONDS),
+            "downed.minimum-survival-seconds", DEFAULT_MINIMUM_SURVIVAL_SECONDS),
         configuration.getInt(
             "downed.revive-duration-seconds", DEFAULT_REVIVE_DURATION_SECONDS),
         configuration.getDouble("downed.revive-range-blocks", DEFAULT_REVIVE_RANGE_BLOCKS),
@@ -78,20 +78,19 @@ public record DownedSettings(
         configuration.getInt("downed.update-ticks", DEFAULT_UPDATE_TICKS));
   }
 
-  public int bleedoutTicks() {
-    return Math.multiplyExact(bleedoutSeconds, 20);
-  }
-
-  public int bleedoutSecondsForStack(int stack) {
+  public int survivalSecondsForStack(int stack) {
     if (stack < 1) {
       throw new IllegalArgumentException("downed stack must be at least 1");
     }
-    long reduction = (long) (stack - 1) * bleedoutStackPenaltySeconds;
-    return (int) Math.max(minimumBleedoutSeconds, bleedoutSeconds - reduction);
+    long reduction = (long) (stack - 1) * survivalStackPenaltySeconds;
+    return (int) Math.max(minimumSurvivalSeconds, survivalSeconds - reduction);
   }
 
-  public int bleedoutTicksForStack(int stack) {
-    return Math.multiplyExact(bleedoutSecondsForStack(stack), 20);
+  public double damageRatioPerUpdate(int survivalSeconds) {
+    if (survivalSeconds < 1) {
+      throw new IllegalArgumentException("survivalSeconds must be positive");
+    }
+    return updateTicks / (survivalSeconds * 20.0);
   }
 
   public int reviveDurationTicks() {

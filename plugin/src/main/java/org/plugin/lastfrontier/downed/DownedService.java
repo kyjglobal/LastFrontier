@@ -28,7 +28,7 @@ public final class DownedService {
     }
     int stack = downedStacks.merge(targetId, 1, Integer::sum);
     downed.put(
-        targetId, new DownedRecord(targetId, attackerId, settings.bleedoutTicksForStack(stack)));
+        targetId, new DownedRecord(targetId, attackerId, settings.survivalSecondsForStack(stack)));
     return true;
   }
 
@@ -103,29 +103,21 @@ public final class DownedService {
     return removed == null ? Optional.empty() : removed.attackerId();
   }
 
-  public int remainingSeconds(UUID targetId) {
-    DownedRecord record = downed.get(targetId);
-    if (record == null) {
-      return 0;
-    }
-    return (record.remainingTicks() + 19) / 20;
-  }
-
-  public double remainingHealthRatio(UUID targetId) {
+  public double healthRatioCeiling(UUID targetId) {
     DownedRecord record = downed.get(targetId);
     if (record == null) {
       return 0.0;
     }
-    return record.remainingTicks() / (double) record.maximumTicks();
+    return record.healthRatioCeiling();
   }
 
   public int downedStack(UUID targetId) {
     return downedStacks.getOrDefault(targetId, 0);
   }
 
-  public int maximumBleedoutSeconds(UUID targetId) {
+  public int survivalSeconds(UUID targetId) {
     DownedRecord record = downed.get(targetId);
-    return record == null ? 0 : record.maximumTicks() / 20;
+    return record == null ? 0 : record.survivalSeconds();
   }
 
   public double reviveProgress(UUID playerId) {
@@ -147,19 +139,19 @@ public final class DownedService {
   }
 
   public DownedTickResult advance() {
-    List<UUID> bledOut = new ArrayList<>();
+    List<UUID> depleted = new ArrayList<>();
     for (DownedRecord record : new ArrayList<>(downed.values())) {
       if (!revivesByTarget.containsKey(record.targetId())) {
-        record.advance(settings.updateTicks());
+        record.applyDamageRatio(settings.damageRatioPerUpdate(record.survivalSeconds()));
       }
-      if (record.remainingTicks() == 0) {
-        bledOut.add(record.targetId());
+      if (record.isDepleted()) {
+        depleted.add(record.targetId());
       }
     }
 
     List<ReviveCompletion> revived = new ArrayList<>();
     for (ReviveSession session : new ArrayList<>(revivesByTarget.values())) {
-      if (bledOut.contains(session.targetId())) {
+      if (depleted.contains(session.targetId())) {
         continue;
       }
       session.advance(settings.updateTicks());
@@ -168,13 +160,13 @@ public final class DownedService {
       }
     }
 
-    for (UUID targetId : bledOut) {
+    for (UUID targetId : depleted) {
       removeDowned(targetId);
     }
     for (ReviveCompletion completion : revived) {
       removeDowned(completion.targetId());
     }
-    return new DownedTickResult(bledOut, revived);
+    return new DownedTickResult(depleted, revived);
   }
 
   public void clear() {

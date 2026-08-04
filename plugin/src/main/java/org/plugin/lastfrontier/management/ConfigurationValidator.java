@@ -37,9 +37,9 @@ public final class ConfigurationValidator {
     requireInteger(configuration, "combat.kill-rewards.gunpowder.minimum");
     requireInteger(configuration, "combat.kill-rewards.gunpowder.maximum");
     requireNumber(configuration, "combat.kill-rewards.amethyst-shard-chance");
-    requireInteger(configuration, "downed.bleedout-seconds");
-    requireInteger(configuration, "downed.bleedout-stack-penalty-seconds");
-    requireInteger(configuration, "downed.minimum-bleedout-seconds");
+    requireInteger(configuration, "downed.survival-seconds");
+    requireInteger(configuration, "downed.survival-stack-penalty-seconds");
+    requireInteger(configuration, "downed.minimum-survival-seconds");
     requireInteger(configuration, "downed.revive-duration-seconds");
     requireNumber(configuration, "downed.revive-range-blocks");
     requireNumber(configuration, "downed.revive-health-ratio");

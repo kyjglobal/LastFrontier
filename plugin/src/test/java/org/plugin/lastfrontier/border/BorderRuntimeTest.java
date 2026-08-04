@@ -13,9 +13,9 @@ class BorderRuntimeTest {
   void waitAndShrinkUseTheConfiguredNumberOfTicks() {
     BorderRuntime runtime =
         runtime(
-            new BorderStage(100, 1, 1),
-            new BorderStage(50, 2, 0),
-            new BorderStage(10, 0, 0));
+            new BorderStage(100, 1, 1, 1),
+            new BorderStage(50, 2, 0, 2),
+            new BorderStage(10, 0, 0, 3));
 
     for (int tick = 1; tick < 20; tick++) {
       BorderUpdate update = runtime.tick();
@@ -50,7 +50,7 @@ class BorderRuntimeTest {
   @Test
   void zeroSecondTransitionAdvancesWithoutDivision() {
     BorderRuntime runtime =
-        runtime(new BorderStage(100, 0, 0), new BorderStage(10, 0, 0));
+        runtime(new BorderStage(100, 0, 0, 1), new BorderStage(10, 0, 0, 2));
 
     BorderUpdate update = runtime.tick();
 
@@ -65,9 +65,9 @@ class BorderRuntimeTest {
   void forcedAdvanceMovesExactlyOneStageAndStopsAtTheEnd() {
     BorderRuntime runtime =
         runtime(
-            new BorderStage(100, 100, 10),
-            new BorderStage(50, 100, 10),
-            new BorderStage(10, 0, 0));
+            new BorderStage(100, 100, 10, 1),
+            new BorderStage(50, 100, 10, 2),
+            new BorderStage(10, 0, 0, 3));
 
     BorderUpdate second = runtime.forceAdvance().orElseThrow();
     assertEquals(2, second.stageNumber());
@@ -85,7 +85,7 @@ class BorderRuntimeTest {
 
   @Test
   void singleStagePlanIsImmediatelyComplete() {
-    BorderRuntime runtime = runtime(new BorderStage(10, 500, 100));
+    BorderRuntime runtime = runtime(new BorderStage(10, 500, 100, 1));
 
     assertTrue(runtime.snapshot().isComplete());
     assertTrue(runtime.tick().isComplete());

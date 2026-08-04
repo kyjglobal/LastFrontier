@@ -13,7 +13,7 @@ import org.junit.jupiter.api.Test;
 class BorderSettingsTest {
 
   @Test
-  void bundledConfigurationPreservesTheSevenOriginalStages() {
+  void bundledConfigurationUsesTheSeventeenMinuteSevenStagePlan() {
     BorderSettings settings =
         BorderSettings.from(
             YamlConfiguration.loadConfiguration(
@@ -21,12 +21,16 @@ class BorderSettingsTest {
                     getClass().getClassLoader().getResourceAsStream("border.yml"),
                     StandardCharsets.UTF_8)));
 
-    assertEquals(List.of(2500.0, 2000.0, 1500.0, 1000.0, 500.0, 100.0, 10.0),
+    assertEquals(List.of(2500.0, 1800.0, 1200.0, 750.0, 350.0, 100.0, 10.0),
         settings.stages().stream().map(BorderStage::size).toList());
-    assertEquals(List.of(500, 500, 420, 180, 100, 50, 0),
+    assertEquals(List.of(240, 150, 100, 70, 40, 20, 0),
         settings.stages().stream().map(BorderStage::waitSeconds).toList());
-    assertEquals(List.of(143, 143, 143, 143, 114, 26, 0),
+    assertEquals(List.of(90, 75, 70, 60, 45, 40, 0),
         settings.stages().stream().map(BorderStage::shrinkSeconds).toList());
+    assertEquals(List.of(1.25, 1.875, 2.5, 3.75, 5.0, 7.5, 12.5),
+        settings.stages().stream().map(BorderStage::outsideDamagePercent).toList());
+    assertEquals(20, settings.damageIntervalTicks());
+    assertEquals(0.25, settings.distanceDamagePercentPerQuarter());
   }
 
   @Test
@@ -42,15 +46,17 @@ class BorderSettingsTest {
                   max-z: 500
                 warning-distance: 7
                 warning-time-seconds: 20
-                damage-buffer: 4.5
-                damage-amount: 0.3
+                damage-interval-ticks: 10
+                distance-damage-percent-per-quarter: 0.5
                 stages:
                   - size: 2500
                     wait-seconds: 500
                     shrink-seconds: 143
+                    outside-damage-percent: 1.5
                   - size: 10
                     wait-seconds: 0
                     shrink-seconds: 0
+                    outside-damage-percent: 20
                 """));
 
     BorderSettings settings = BorderSettings.from(yaml);
@@ -59,48 +65,55 @@ class BorderSettingsTest {
     assertEquals(1000, settings.maxCenterX());
     assertEquals(7, settings.warningDistance());
     assertEquals(20, settings.warningTimeSeconds());
-    assertEquals(4.5, settings.damageBuffer());
-    assertEquals(0.3, settings.damageAmount());
-    assertEquals(List.of(new BorderStage(2500, 500, 143), new BorderStage(10, 0, 0)), settings.stages());
+    assertEquals(10, settings.damageIntervalTicks());
+    assertEquals(0.5, settings.distanceDamagePercentPerQuarter());
+    assertEquals(
+        List.of(new BorderStage(2500, 500, 143, 1.5), new BorderStage(10, 0, 0, 20)),
+        settings.stages());
   }
 
   @Test
   void invalidCenterAndDamageValuesAreRejected() {
-    List<BorderStage> stages = List.of(new BorderStage(100, 0, 0));
+    List<BorderStage> stages = List.of(new BorderStage(100, 0, 0, 1));
     assertThrows(
         IllegalArgumentException.class,
-        () -> new BorderSettings(1, -1, 0, 0, 5, 15, 5, 0.2, stages));
+        () -> new BorderSettings(1, -1, 0, 0, 5, 15, 20, 0.25, stages));
     assertThrows(
         IllegalArgumentException.class,
-        () -> new BorderSettings(0, 0, 0, 0, -1, 15, 5, 0.2, stages));
+        () -> new BorderSettings(0, 0, 0, 0, -1, 15, 20, 0.25, stages));
     assertThrows(
         IllegalArgumentException.class,
-        () -> new BorderSettings(0, 0, 0, 0, 5, 15, -1, 0.2, stages));
+        () -> new BorderSettings(0, 0, 0, 0, 5, 15, 0, 0.25, stages));
   }
 
   @Test
   void increasingDuplicateAndNonPositiveSizesAreRejected() {
     assertThrows(
         IllegalArgumentException.class,
-        () -> settings(List.of(new BorderStage(100, 0, 0), new BorderStage(100, 0, 0))));
+        () -> settings(List.of(new BorderStage(100, 0, 0, 1), new BorderStage(100, 0, 0, 1))));
     assertThrows(
         IllegalArgumentException.class,
-        () -> settings(List.of(new BorderStage(100, 0, 0), new BorderStage(200, 0, 0))));
-    assertThrows(IllegalArgumentException.class, () -> new BorderStage(0, 0, 0));
+        () -> settings(List.of(new BorderStage(100, 0, 0, 1), new BorderStage(200, 0, 0, 1))));
+    assertThrows(IllegalArgumentException.class, () -> new BorderStage(0, 0, 0, 1));
   }
 
   @Test
   void negativeOrFractionalTimesAreRejected() {
-    assertThrows(IllegalArgumentException.class, () -> new BorderStage(100, -1, 0));
+    assertThrows(IllegalArgumentException.class, () -> new BorderStage(100, -1, 0, 1));
     YamlConfiguration yaml =
         YamlConfiguration.loadConfiguration(
             new StringReader(
                 """
                 initial-center: {min-x: 0, max-x: 0, min-z: 0, max-z: 0}
+                warning-distance: 5
+                warning-time-seconds: 15
+                damage-interval-ticks: 20
+                distance-damage-percent-per-quarter: 0.25
                 stages:
                   - size: 100
                     wait-seconds: -0.5
                     shrink-seconds: 0
+                    outside-damage-percent: 1
                 """));
     assertThrows(IllegalArgumentException.class, () -> BorderSettings.from(yaml));
   }
@@ -118,12 +131,12 @@ class BorderSettingsTest {
                 0,
                 5,
                 15,
-                5,
-                0.2,
-                List.of(new BorderStage(1000, 0, 0))));
+                20,
+                0.25,
+                List.of(new BorderStage(1000, 0, 0, 1))));
   }
 
   private BorderSettings settings(List<BorderStage> stages) {
-    return new BorderSettings(0, 0, 0, 0, 5, 15, 5, 0.2, stages);
+    return new BorderSettings(0, 0, 0, 0, 5, 15, 20, 0.25, stages);
   }
 }

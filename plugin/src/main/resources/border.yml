@@ -9,29 +9,39 @@ initial-center:
 
 warning-distance: 5
 warning-time-seconds: 15
-damage-buffer: 5.0
-damage-amount: 0.2
+
+# Vanilla distance-based border damage is disabled. Custom damage runs at this interval.
+damage-interval-ticks: 20
+# Each full current-border-size / 4 outside the edge adds this maximum-health percentage.
+distance-damage-percent-per-quarter: 0.25
 
 # shrink-seconds is the synchronized center-move and size-change time to the next stage.
 stages:
   - size: 2500.0
-    wait-seconds: 500
-    shrink-seconds: 143
-  - size: 2000.0
-    wait-seconds: 500
-    shrink-seconds: 143
-  - size: 1500.0
-    wait-seconds: 420
-    shrink-seconds: 143
-  - size: 1000.0
-    wait-seconds: 180
-    shrink-seconds: 143
-  - size: 500.0
+    wait-seconds: 240
+    shrink-seconds: 90
+    outside-damage-percent: 1.25
+  - size: 1800.0
+    wait-seconds: 150
+    shrink-seconds: 75
+    outside-damage-percent: 1.875
+  - size: 1200.0
     wait-seconds: 100
-    shrink-seconds: 114
+    shrink-seconds: 70
+    outside-damage-percent: 2.5
+  - size: 750.0
+    wait-seconds: 70
+    shrink-seconds: 60
+    outside-damage-percent: 3.75
+  - size: 350.0
+    wait-seconds: 40
+    shrink-seconds: 45
+    outside-damage-percent: 5.0
   - size: 100.0
-    wait-seconds: 50
-    shrink-seconds: 26
+    wait-seconds: 20
+    shrink-seconds: 40
+    outside-damage-percent: 7.5
   - size: 10.0
     wait-seconds: 0
     shrink-seconds: 0
+    outside-damage-percent: 12.5

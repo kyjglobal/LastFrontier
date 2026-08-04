@@ -46,11 +46,11 @@ class BorderPlannerTest {
   }
 
   private BorderSettings settings(List<BorderStage> stages) {
-    return new BorderSettings(-1000, 1000, -1000, 1000, 5, 15, 5, 0.2, stages);
+    return new BorderSettings(-1000, 1000, -1000, 1000, 5, 15, 20, 0.25, stages);
   }
 
   private BorderStage stage(double size) {
-    return new BorderStage(size, 1, 1);
+    return new BorderStage(size, 1, 1, 1);
   }
 
   private static final class ConstantRandom extends Random {

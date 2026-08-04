@@ -13,8 +13,8 @@ public record BorderSettings(
     double maxCenterZ,
     int warningDistance,
     int warningTimeSeconds,
-    double damageBuffer,
-    double damageAmount,
+    int damageIntervalTicks,
+    double distanceDamagePercentPerQuarter,
     List<BorderStage> stages) {
 
   public BorderSettings {
@@ -27,11 +27,14 @@ public record BorderSettings(
       throw new IllegalArgumentException(
           "border warning-time-seconds must be between 0 and 86400");
     }
-    if (!Double.isFinite(damageBuffer) || damageBuffer < 0.0) {
-      throw new IllegalArgumentException("border damage-buffer must be finite and non-negative");
+    if (damageIntervalTicks < 1 || damageIntervalTicks > 200) {
+      throw new IllegalArgumentException("border damage-interval-ticks must be between 1 and 200");
     }
-    if (!Double.isFinite(damageAmount) || damageAmount < 0.0) {
-      throw new IllegalArgumentException("border damage-amount must be finite and non-negative");
+    if (!Double.isFinite(distanceDamagePercentPerQuarter)
+        || distanceDamagePercentPerQuarter < 0.0
+        || distanceDamagePercentPerQuarter > 100.0) {
+      throw new IllegalArgumentException(
+          "border distance-damage-percent-per-quarter must be between 0 and 100");
     }
     stages = List.copyOf(stages);
     if (stages.isEmpty()) {
@@ -53,10 +56,11 @@ public record BorderSettings(
     List<BorderStage> stages = new ArrayList<>();
     for (Map<?, ?> entry : configuration.getMapList("stages")) {
       stages.add(
-          new BorderStage(
-              number(entry, "size").doubleValue(),
-              integer(entry, "wait-seconds"),
-              integer(entry, "shrink-seconds")));
+            new BorderStage(
+                number(entry, "size").doubleValue(),
+                integer(entry, "wait-seconds"),
+                integer(entry, "shrink-seconds"),
+                number(entry, "outside-damage-percent").doubleValue()));
     }
     return new BorderSettings(
         requiredNumber(configuration, "initial-center.min-x").doubleValue(),
@@ -65,8 +69,8 @@ public record BorderSettings(
         requiredNumber(configuration, "initial-center.max-z").doubleValue(),
         requiredInteger(configuration, "warning-distance"),
         requiredInteger(configuration, "warning-time-seconds"),
-        requiredNumber(configuration, "damage-buffer").doubleValue(),
-        requiredNumber(configuration, "damage-amount").doubleValue(),
+        requiredInteger(configuration, "damage-interval-ticks"),
+        requiredNumber(configuration, "distance-damage-percent-per-quarter").doubleValue(),
         stages);
   }
 

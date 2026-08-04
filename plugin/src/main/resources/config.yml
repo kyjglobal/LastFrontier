@@ -47,12 +47,12 @@ combat:
     amethyst-shard-chance: 0.35
 
 downed:
-  # A downed participant bleeds out after this many seconds. Range: 1-3600.
-  bleedout-seconds: 60
-  # Each additional down in the same match shortens the next bleedout by this many seconds.
-  bleedout-stack-penalty-seconds: 10
-  # Repeated downs never shorten the bleedout below this value. Range: 1-bleedout-seconds.
-  minimum-bleedout-seconds: 10
+  # Damage rate is tuned so a full-health downed participant survives this many seconds.
+  survival-seconds: 60
+  # Each additional down increases damage enough to shorten target survival by this many seconds.
+  survival-stack-penalty-seconds: 10
+  # Repeated downs never target less than this survival time: 60 -> 50 -> 40 -> 30 -> 30.
+  minimum-survival-seconds: 30
   # Teammates must keep reviving for this many seconds. Range: 1-300.
   revive-duration-seconds: 5
   # Maximum distance between reviver and downed teammate. Range: 0.5-10.0.

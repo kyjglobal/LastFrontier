@@ -73,6 +73,7 @@ public final class CombatCoordinator {
 
   public void reduceNonPlayerDamage(EntityDamageEvent event) {
     if (!prepared
+        || event instanceof ManagedEnvironmentalDamageEvent
         || !(event.getEntity() instanceof Player player)
         || !isActiveParticipant(player)
         || attackerResolver.resolvePlayer(event).isPresent()) {

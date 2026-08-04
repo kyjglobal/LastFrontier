@@ -12,26 +12,25 @@ class DownedServiceTest {
   private static final UUID WORLD_ID = UUID.randomUUID();
 
   @Test
-  void bleedoutExpiresAfterExactlySixtySeconds() {
+  void accumulatedDownedDamageDepletesHealthAfterExactlySixtySeconds() {
     DownedService service = service();
     UUID target = UUID.randomUUID();
     service.putDown(target, UUID.randomUUID());
 
-    assertEquals(1.0, service.remainingHealthRatio(target));
+    assertEquals(1.0, service.healthRatioCeiling(target));
     for (int tick = 0; tick < 300; tick++) {
-      assertTrue(service.advance().bledOut().isEmpty());
+      assertTrue(service.advance().depleted().isEmpty());
     }
-    assertEquals(0.5, service.remainingHealthRatio(target));
+    assertEquals(0.5, service.healthRatioCeiling(target), 1.0E-9);
 
     for (int tick = 300; tick < 599; tick++) {
-      assertTrue(service.advance().bledOut().isEmpty());
+      assertTrue(service.advance().depleted().isEmpty());
     }
-    assertEquals(1, service.remainingSeconds(target));
 
     DownedTickResult result = service.advance();
 
-    assertEquals(java.util.List.of(target), result.bledOut());
-    assertEquals(0.0, service.remainingHealthRatio(target));
+    assertEquals(java.util.List.of(target), result.depleted());
+    assertEquals(0.0, service.healthRatioCeiling(target));
     assertFalse(service.isDowned(target));
   }
 
@@ -60,7 +59,7 @@ class DownedServiceTest {
   }
 
   @Test
-  void activeRevivePausesBleedoutUntilReviveCompletes() {
+  void activeRevivePausesDownedDamageUntilReviveCompletes() {
     DownedService service = service();
     UUID target = UUID.randomUUID();
     UUID reviver = UUID.randomUUID();
@@ -69,14 +68,12 @@ class DownedServiceTest {
     for (int tick = 0; tick < 100; tick++) {
       service.advance();
     }
-    assertEquals(50, service.remainingSeconds(target));
-    assertEquals(5.0 / 6.0, service.remainingHealthRatio(target), 1.0E-9);
+    assertEquals(5.0 / 6.0, service.healthRatioCeiling(target), 1.0E-9);
 
     assertTrue(service.startRevive(reviver, target, WORLD_ID, 0, 64, 0));
     for (int tick = 0; tick < 49; tick++) {
       assertTrue(service.advance().revived().isEmpty());
-      assertEquals(50, service.remainingSeconds(target));
-      assertEquals(5.0 / 6.0, service.remainingHealthRatio(target), 1.0E-9);
+      assertEquals(5.0 / 6.0, service.healthRatioCeiling(target), 1.0E-9);
     }
 
     assertEquals(
@@ -85,7 +82,7 @@ class DownedServiceTest {
   }
 
   @Test
-  void cancelledReviveResumesBleedoutFromPausedHealth() {
+  void cancelledReviveResumesDownedDamageFromPausedHealth() {
     DownedService service = service();
     UUID target = UUID.randomUUID();
     UUID reviver = UUID.randomUUID();
@@ -98,12 +95,10 @@ class DownedServiceTest {
     for (int tick = 0; tick < 20; tick++) {
       service.advance();
     }
-    assertEquals(50, service.remainingSeconds(target));
-
     assertTrue(service.cancelReviveFor(target));
     service.advance();
 
-    assertEquals(49.9 / 60.0, service.remainingHealthRatio(target), 1.0E-9);
+    assertEquals(49.9 / 60.0, service.healthRatioCeiling(target), 1.0E-9);
   }
 
   @Test
@@ -125,27 +120,26 @@ class DownedServiceTest {
   }
 
   @Test
-  void eachAdditionalDownShortensBleedoutByTenSecondsToTenSecondMinimum() {
+  void eachAdditionalDownIncreasesDamageToThirtySecondMinimumSurvival() {
     DownedService service = service();
     UUID target = UUID.randomUUID();
-    int[] expectedSeconds = {60, 50, 40, 30, 20, 10, 10};
+    int[] expectedSeconds = {60, 50, 40, 30, 30, 30, 30};
 
     for (int index = 0; index < expectedSeconds.length; index++) {
       assertTrue(service.putDown(target, null));
       assertEquals(index + 1, service.downedStack(target));
-      assertEquals(expectedSeconds[index], service.maximumBleedoutSeconds(target));
-      assertEquals(expectedSeconds[index], service.remainingSeconds(target));
+      assertEquals(expectedSeconds[index], service.survivalSeconds(target));
       service.removeDowned(target);
     }
 
     service.clear();
     assertEquals(0, service.downedStack(target));
     assertTrue(service.putDown(target, null));
-    assertEquals(60, service.maximumBleedoutSeconds(target));
+    assertEquals(60, service.survivalSeconds(target));
   }
 
   @Test
-  void stackedBleedoutUsesItsReducedMaximumForHealthAndExpiry() {
+  void stackedDownedDamageUsesItsReducedSurvivalTarget() {
     DownedService service = service();
     UUID target = UUID.randomUUID();
     service.putDown(target, null);
@@ -154,21 +148,21 @@ class DownedServiceTest {
 
     assertFalse(service.putDown(target, null));
     assertEquals(2, service.downedStack(target));
-    assertEquals(50, service.maximumBleedoutSeconds(target));
+    assertEquals(50, service.survivalSeconds(target));
 
     for (int tick = 0; tick < 250; tick++) {
-      assertTrue(service.advance().bledOut().isEmpty());
+      assertTrue(service.advance().depleted().isEmpty());
     }
-    assertEquals(0.5, service.remainingHealthRatio(target), 1.0E-9);
+    assertEquals(0.5, service.healthRatioCeiling(target), 1.0E-9);
 
     for (int tick = 250; tick < 499; tick++) {
-      assertTrue(service.advance().bledOut().isEmpty());
+      assertTrue(service.advance().depleted().isEmpty());
     }
-    assertEquals(java.util.List.of(target), service.advance().bledOut());
+    assertEquals(java.util.List.of(target), service.advance().depleted());
   }
 
   @Test
-  void onePlayerCannotReviveTwoTargetsAndCancellationPreservesBleedout() {
+  void onePlayerCannotReviveTwoTargetsAndCancellationPreservesDownedState() {
     DownedService service = service();
     UUID first = UUID.randomUUID();
     UUID second = UUID.randomUUID();
@@ -184,6 +178,6 @@ class DownedServiceTest {
   }
 
   private DownedService service() {
-    return new DownedService(new DownedSettings(60, 10, 10, 5, 2.0, 0.30, 0.20, 2));
+    return new DownedService(new DownedSettings(60, 10, 30, 5, 2.0, 0.30, 0.20, 2));
   }
 }

@@ -4,10 +4,10 @@ import java.util.List;
 import java.util.UUID;
 
 /** State changes produced by one deterministic downed-system tick. */
-public record DownedTickResult(List<UUID> bledOut, List<ReviveCompletion> revived) {
+public record DownedTickResult(List<UUID> depleted, List<ReviveCompletion> revived) {
 
   public DownedTickResult {
-    bledOut = List.copyOf(bledOut);
+    depleted = List.copyOf(depleted);
     revived = List.copyOf(revived);
   }
 }

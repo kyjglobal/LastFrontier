@@ -123,7 +123,8 @@ public final class LastFrontier extends JavaPlugin {
     teamCoordinator =
         new TeamCoordinator(this, worldName, teamSettings, new Random(), participantRegistry);
     borderCoordinator =
-        new BorderCoordinator(this, worldName, borderSettings, taskRegistry, new Random());
+        new BorderCoordinator(
+            this, worldName, borderSettings, taskRegistry, participantRegistry, new Random());
     combatCoordinator =
         new CombatCoordinator(this, combatSettings, participantRegistry, new Random());
     lootCrateCoordinator = new LootCrateCoordinator(this);

@@ -11,9 +11,10 @@ class DownedUiComposerTest {
   private final DownedUiComposer composer = new DownedUiComposer();
 
   @Test
-  void formatsBleedoutActionBar() {
+  void formatsDownedHealthActionBarWithoutCountdown() {
     assertEquals(
-        "출혈까지: 60초 | 팀원의 구조를 기다리세요", composer.downed(60).plainText());
+        "기절 상태 | 남은 체력: 60% | 팀원의 구조를 기다리세요",
+        composer.downed(60).plainText());
   }
 
   @Test

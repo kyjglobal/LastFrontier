@@ -9,11 +9,19 @@ import java.util.logging.Logger;
 import org.bukkit.Bukkit;
 import org.bukkit.World;
 import org.bukkit.WorldBorder;
+import org.bukkit.attribute.Attribute;
+import org.bukkit.attribute.AttributeInstance;
+import org.bukkit.entity.Player;
 import org.bukkit.scheduler.BukkitTask;
+import org.plugin.lastfrontier.combat.ManagedEnvironmentalDamageApplier;
+import org.plugin.lastfrontier.combat.ManagedEnvironmentalDamageEvent;
 import org.plugin.lastfrontier.game.GameTaskRegistry;
 import org.plugin.lastfrontier.game.GameTaskRegistry.CancellableTask;
 import org.plugin.lastfrontier.message.GameAnnouncementFormatter;
 import org.bukkit.plugin.java.JavaPlugin;
+import org.plugin.lastfrontier.participant.Participant;
+import org.plugin.lastfrontier.participant.ParticipantRegistry;
+import org.plugin.lastfrontier.participant.ParticipantState;
 
 /** Applies the pure border plan to Bukkit and guarantees restoration after each game. */
 public final class BorderCoordinator {
@@ -23,12 +31,17 @@ public final class BorderCoordinator {
   private final String worldName;
   private final BorderSettings settings;
   private final GameTaskRegistry taskRegistry;
+  private final ParticipantRegistry participants;
   private final Random random;
   private final BorderPlanner planner = new BorderPlanner();
+  private final BorderDamageModel damageModel = new BorderDamageModel();
+  private final ManagedEnvironmentalDamageApplier damageApplier =
+      new ManagedEnvironmentalDamageApplier();
   private World world;
   private WorldBorderSnapshot originalBorder;
   private BorderRuntime runtime;
   private BorderTicker ticker;
+  private BorderDamageTicker damageTicker;
   private Runnable stageChangeListener = () -> {};
   private boolean prepared;
 
@@ -37,12 +50,14 @@ public final class BorderCoordinator {
       String worldName,
       BorderSettings settings,
       GameTaskRegistry taskRegistry,
+      ParticipantRegistry participants,
       Random random) {
     this.plugin = Objects.requireNonNull(plugin, "plugin");
     this.logger = plugin.getLogger();
     this.worldName = Objects.requireNonNull(worldName, "worldName");
     this.settings = Objects.requireNonNull(settings, "settings");
     this.taskRegistry = Objects.requireNonNull(taskRegistry, "taskRegistry");
+    this.participants = Objects.requireNonNull(participants, "participants");
     this.random = Objects.requireNonNull(random, "random");
   }
 
@@ -66,15 +81,27 @@ public final class BorderCoordinator {
     border.setSize(initial.currentSize());
     border.setWarningDistance(settings.warningDistance());
     border.setWarningTime(settings.warningTimeSeconds());
-    border.setDamageBuffer(settings.damageBuffer());
-    border.setDamageAmount(settings.damageAmount());
+    border.setDamageBuffer(0.0);
+    border.setDamageAmount(0.0);
     logger.info("World border prepared. " + statusSummary());
   }
 
   public void startGame() {
     requirePrepared();
+    if (damageTicker != null) {
+      throw new IllegalStateException("World border damage ticker is already running");
+    }
+    BorderDamageTicker newDamageTicker = new BorderDamageTicker();
+    damageTicker = newDamageTicker;
+    taskRegistry.register(newDamageTicker);
+    try {
+      newDamageTicker.schedule();
+    } catch (RuntimeException exception) {
+      newDamageTicker.cancel();
+      throw exception;
+    }
     if (runtime.snapshot().isComplete()) {
-      logger.info("World border plan has a single stage and is already complete.");
+      logger.info("World border plan has a single stage; outside damage remains active.");
       return;
     }
     if (ticker != null) {
@@ -87,6 +114,7 @@ public final class BorderCoordinator {
       newTicker.schedule();
     } catch (RuntimeException exception) {
       newTicker.cancel();
+      newDamageTicker.cancel();
       throw exception;
     }
     logger.info("World border timer started. " + statusSummary());
@@ -120,6 +148,17 @@ public final class BorderCoordinator {
         failure = exception;
       }
     }
+    if (damageTicker != null) {
+      try {
+        damageTicker.cancel();
+      } catch (RuntimeException exception) {
+        if (failure == null) {
+          failure = exception;
+        } else {
+          failure.addSuppressed(exception);
+        }
+      }
+    }
     if (prepared && world != null && originalBorder != null) {
       try {
         originalBorder.restore(world.getWorldBorder());
@@ -133,6 +172,7 @@ public final class BorderCoordinator {
     }
 
     ticker = null;
+    damageTicker = null;
     runtime = null;
     originalBorder = null;
     world = null;
@@ -177,7 +217,7 @@ public final class BorderCoordinator {
             .orElse("next=none");
     return String.format(
         Locale.ROOT,
-        "border=%d/%d %s size=%.1f center=(%.1f,%.1f) remaining=%ds %s",
+        "border=%d/%d %s size=%.1f center=(%.1f,%.1f) remaining=%ds damage=%.3f%%+%.2f%%/quarter %s",
         status.stageNumber(),
         status.stageCount(),
         status.phase(),
@@ -185,6 +225,8 @@ public final class BorderCoordinator {
         status.center().x(),
         status.center().z(),
         remainingSeconds,
+        damageStage(status).outsideDamagePercent(),
+        settings.distanceDamagePercentPerQuarter(),
         next);
   }
 
@@ -258,6 +300,51 @@ public final class BorderCoordinator {
     return update.isComplete();
   }
 
+  private void tickDamage() {
+    BorderUpdate update = runtime.snapshot();
+    BorderZone zone = new BorderZone(update.center(), update.currentSize());
+    BorderStage stage = damageStage(update);
+    for (Participant participant : participants.all()) {
+      if (!participant.isConnected()
+          || (participant.getState() != ParticipantState.ALIVE
+              && participant.getState() != ParticipantState.DOWNED)) {
+        continue;
+      }
+      Player player = Bukkit.getPlayer(participant.getUniqueId());
+      if (player == null
+          || !player.isOnline()
+          || player.isDead()
+          || !player.getWorld().equals(world)) {
+        continue;
+      }
+      double outsideDistance =
+          zone.outsideDistance(player.getLocation().getX(), player.getLocation().getZ());
+      if (outsideDistance <= 0.0) {
+        continue;
+      }
+      AttributeInstance maximumHealth = player.getAttribute(Attribute.GENERIC_MAX_HEALTH);
+      double maximum = maximumHealth == null ? 20.0 : maximumHealth.getValue();
+      double damage =
+          damageModel.damageAmount(
+              maximum,
+              settings.damageIntervalTicks(),
+              stage.outsideDamagePercent(),
+              settings.distanceDamagePercentPerQuarter(),
+              update.currentSize(),
+              outsideDistance);
+      damageApplier.apply(
+          player, damage, ManagedEnvironmentalDamageEvent.Source.BORDER);
+    }
+  }
+
+  private BorderStage damageStage(BorderUpdate update) {
+    int stageIndex = update.stageNumber() - 1;
+    if (update.phase() == BorderPhase.SHRINKING && stageIndex + 1 < settings.stages().size()) {
+      stageIndex++;
+    }
+    return settings.stages().get(stageIndex);
+  }
+
   private void notifyStageChanged() {
     try {
       stageChangeListener.run();
@@ -305,6 +392,50 @@ public final class BorderCoordinator {
       taskRegistry.unregister(this);
       if (ticker == this) {
         ticker = null;
+      }
+    }
+  }
+
+  private final class BorderDamageTicker implements Runnable, CancellableTask {
+
+    private BukkitTask task;
+    private boolean cancelled;
+
+    void schedule() {
+      task =
+          Bukkit.getScheduler()
+              .runTaskTimer(
+                  plugin,
+                  this,
+                  settings.damageIntervalTicks(),
+                  settings.damageIntervalTicks());
+    }
+
+    @Override
+    public void run() {
+      try {
+        tickDamage();
+      } catch (RuntimeException exception) {
+        cancel();
+        logger.log(
+            Level.SEVERE,
+            "World border damage timer stopped after an unexpected error.",
+            exception);
+      }
+    }
+
+    @Override
+    public void cancel() {
+      if (cancelled) {
+        return;
+      }
+      cancelled = true;
+      if (task != null) {
+        task.cancel();
+      }
+      taskRegistry.unregister(this);
+      if (damageTicker == this) {
+        damageTicker = null;
       }
     }
   }

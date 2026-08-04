@@ -8,14 +8,13 @@ public final class DownedRecord {
 
   private final UUID targetId;
   private final UUID attackerId;
-  private final int maximumTicks;
-  private int remainingTicks;
+  private final int survivalSeconds;
+  private double accumulatedDamageRatio;
 
-  DownedRecord(UUID targetId, UUID attackerId, int remainingTicks) {
+  DownedRecord(UUID targetId, UUID attackerId, int survivalSeconds) {
     this.targetId = targetId;
     this.attackerId = attackerId;
-    this.maximumTicks = remainingTicks;
-    this.remainingTicks = remainingTicks;
+    this.survivalSeconds = survivalSeconds;
   }
 
   public UUID targetId() {
@@ -26,15 +25,23 @@ public final class DownedRecord {
     return Optional.ofNullable(attackerId);
   }
 
-  public int remainingTicks() {
-    return remainingTicks;
+  public int survivalSeconds() {
+    return survivalSeconds;
   }
 
-  public int maximumTicks() {
-    return maximumTicks;
+  public double accumulatedDamageRatio() {
+    return accumulatedDamageRatio;
   }
 
-  void advance(int ticks) {
-    remainingTicks = Math.max(0, remainingTicks - ticks);
+  void applyDamageRatio(double damageRatio) {
+    accumulatedDamageRatio = Math.min(1.0, accumulatedDamageRatio + damageRatio);
+  }
+
+  public double healthRatioCeiling() {
+    return Math.max(0.0, 1.0 - accumulatedDamageRatio);
+  }
+
+  boolean isDepleted() {
+    return accumulatedDamageRatio >= 1.0;
   }
 }
