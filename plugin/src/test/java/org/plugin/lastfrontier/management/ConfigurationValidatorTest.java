@@ -36,4 +36,14 @@ class ConfigurationValidatorTest {
     assertThrows(
         IllegalArgumentException.class, () -> ConfigurationValidator.validateMain(configuration));
   }
+
+  @Test
+  void rejectsWrongCombatValueTypes() {
+    YamlConfiguration configuration =
+        YamlConfiguration.loadConfiguration(new File("src/main/resources/config.yml"));
+    configuration.set("combat.kill-rewards.amethyst-shard-chance", "thirty-five-percent");
+
+    assertThrows(
+        IllegalArgumentException.class, () -> ConfigurationValidator.validateMain(configuration));
+  }
 }
