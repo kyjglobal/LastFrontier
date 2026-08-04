@@ -94,13 +94,11 @@ public final class DownedListener implements Listener {
   }
 
   @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-  public void onDamageCancelsRevive(EntityDamageEvent event) {
-    boolean borderDamage =
-        event instanceof ManagedEnvironmentalDamageEvent managed
-            && managed.source() == ManagedEnvironmentalDamageEvent.Source.BORDER;
+  public void onDamagePreservesRevive(EntityDamageEvent event) {
     if (event.getEntity() instanceof Player player
-        && ReviveDamagePolicy.cancelsRevive(event.getFinalDamage(), borderDamage)) {
-      downedCoordinator.cancelReviveFor(player.getUniqueId());
+        && event.getFinalDamage() > 0.0
+        && !(event instanceof ManagedEnvironmentalDamageEvent)) {
+      downedCoordinator.preserveReviveAfterDamage(player.getUniqueId());
     }
   }
 

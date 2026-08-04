@@ -35,6 +35,7 @@ import org.plugin.lastfrontier.ui.UiMessage;
 public final class DownedCoordinator implements ActionBarOverrideProvider {
 
   private static final double MAX_REVIVER_MOVEMENT_SQUARED = 0.25 * 0.25;
+  private static final int DAMAGE_MOVEMENT_GRACE_TICKS = 10;
 
   private final JavaPlugin plugin;
   private final DownedSettings settings;
@@ -222,6 +223,10 @@ public final class DownedCoordinator implements ActionBarOverrideProvider {
     }
   }
 
+  public void preserveReviveAfterDamage(UUID playerId) {
+    service.allowReviveDamageMovement(playerId, DAMAGE_MOVEMENT_GRACE_TICKS);
+  }
+
   @Override
   public Optional<UiMessage> actionBar(UUID playerId) {
     if (!prepared) {
@@ -394,11 +399,20 @@ public final class DownedCoordinator implements ActionBarOverrideProvider {
         || !reviver.isOnline()
         || !target.isOnline()
         || !reviver.isSneaking()
-        || !canRevive(reviver, target)) {
+        || !canReviveIgnoringDistance(reviver, target)) {
       return false;
     }
     Location current = reviver.getLocation();
     if (!current.getWorld().getUID().equals(session.originWorldId())) {
+      return false;
+    }
+    if (session.hasDamageMovementGrace()) {
+      session.reanchorAfterDamage(
+          current.getX(), current.getY(), current.getZ(), settings.updateTicks());
+      return true;
+    }
+    if (reviver.getLocation().distanceSquared(target.getLocation())
+        > settings.reviveRangeBlocks() * settings.reviveRangeBlocks()) {
       return false;
     }
     double dx = current.getX() - session.originX();
@@ -408,6 +422,14 @@ public final class DownedCoordinator implements ActionBarOverrideProvider {
   }
 
   private boolean canRevive(Player reviver, Player target) {
+    if (!canReviveIgnoringDistance(reviver, target)) {
+      return false;
+    }
+    return reviver.getLocation().distanceSquared(target.getLocation())
+        <= settings.reviveRangeBlocks() * settings.reviveRangeBlocks();
+  }
+
+  private boolean canReviveIgnoringDistance(Player reviver, Player target) {
     Participant reviverParticipant = participants.find(reviver.getUniqueId()).orElse(null);
     Participant targetParticipant = participants.find(target.getUniqueId()).orElse(null);
     if (reviverParticipant == null
@@ -419,8 +441,7 @@ public final class DownedCoordinator implements ActionBarOverrideProvider {
         || !reviver.getWorld().equals(target.getWorld())) {
       return false;
     }
-    return reviver.getLocation().distanceSquared(target.getLocation())
-        <= settings.reviveRangeBlocks() * settings.reviveRangeBlocks();
+    return true;
   }
 
   private void completeRevive(ReviveCompletion completion) {

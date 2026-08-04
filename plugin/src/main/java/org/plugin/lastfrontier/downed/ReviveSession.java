@@ -8,10 +8,11 @@ public final class ReviveSession {
   private final UUID reviverId;
   private final UUID targetId;
   private final UUID originWorldId;
-  private final double originX;
-  private final double originY;
-  private final double originZ;
+  private double originX;
+  private double originY;
+  private double originZ;
   private int elapsedTicks;
+  private int damageMovementGraceTicks;
 
   ReviveSession(
       UUID reviverId,
@@ -58,5 +59,20 @@ public final class ReviveSession {
 
   void advance(int ticks) {
     elapsedTicks += ticks;
+  }
+
+  void allowDamageMovement(int ticks) {
+    damageMovementGraceTicks = Math.max(damageMovementGraceTicks, ticks);
+  }
+
+  boolean hasDamageMovementGrace() {
+    return damageMovementGraceTicks > 0;
+  }
+
+  void reanchorAfterDamage(double x, double y, double z, int elapsedTicks) {
+    originX = x;
+    originY = y;
+    originZ = z;
+    damageMovementGraceTicks = Math.max(0, damageMovementGraceTicks - elapsedTicks);
   }
 }
