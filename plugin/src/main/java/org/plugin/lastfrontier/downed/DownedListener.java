@@ -32,7 +32,6 @@ import org.bukkit.event.player.PlayerToggleSprintEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.projectiles.ProjectileSource;
 import org.plugin.lastfrontier.combat.CombatCoordinator;
-import org.plugin.lastfrontier.combat.ManagedEnvironmentalDamageEvent;
 import org.plugin.lastfrontier.game.GameManager;
 import org.plugin.lastfrontier.game.GameState;
 
@@ -91,15 +90,6 @@ public final class DownedListener implements Listener {
         .resolvePlayerAttacker(event)
         .filter(player -> downedCoordinator.isDowned(player.getUniqueId()))
         .ifPresent(ignored -> event.setCancelled(true));
-  }
-
-  @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-  public void onDamagePreservesRevive(EntityDamageEvent event) {
-    if (event.getEntity() instanceof Player player
-        && event.getFinalDamage() > 0.0
-        && !(event instanceof ManagedEnvironmentalDamageEvent)) {
-      downedCoordinator.preserveReviveAfterDamage(player.getUniqueId());
-    }
   }
 
   @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)

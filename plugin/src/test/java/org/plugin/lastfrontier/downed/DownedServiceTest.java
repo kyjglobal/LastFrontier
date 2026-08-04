@@ -177,20 +177,6 @@ class DownedServiceTest {
     assertTrue(service.isDowned(second));
   }
 
-  @Test
-  void damageMovementGraceAppliesToEitherReviveParticipant() {
-    DownedService service = service();
-    UUID target = UUID.randomUUID();
-    UUID reviver = UUID.randomUUID();
-    service.putDown(target, null);
-    assertTrue(service.startRevive(reviver, target, WORLD_ID, 0, 64, 0));
-
-    assertTrue(service.allowReviveDamageMovement(target, 10));
-    assertTrue(service.allowReviveDamageMovement(reviver, 10));
-    assertTrue(service.reviveForTarget(target).orElseThrow().hasDamageMovementGrace());
-    assertFalse(service.allowReviveDamageMovement(UUID.randomUUID(), 10));
-  }
-
   private DownedService service() {
     return new DownedService(new DownedSettings(60, 10, 30, 5, 2.0, 0.30, 0.20, 2));
   }

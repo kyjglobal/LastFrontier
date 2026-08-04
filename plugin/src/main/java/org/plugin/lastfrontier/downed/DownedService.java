@@ -97,18 +97,6 @@ public final class DownedService {
     return target != null && revivesByTarget.remove(target) != null;
   }
 
-  public boolean allowReviveDamageMovement(UUID playerId, int graceTicks) {
-    if (graceTicks < 1) {
-      throw new IllegalArgumentException("graceTicks must be positive");
-    }
-    ReviveSession session = reviveForPlayer(playerId).orElse(null);
-    if (session == null) {
-      return false;
-    }
-    session.allowDamageMovement(graceTicks);
-    return true;
-  }
-
   public Optional<UUID> removeDowned(UUID targetId) {
     DownedRecord removed = downed.remove(targetId);
     cancelReviveFor(targetId);
