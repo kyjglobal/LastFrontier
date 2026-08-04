@@ -1,6 +1,9 @@
 package org.plugin.lastfrontier.match;
 
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
@@ -27,24 +30,38 @@ public final class MatchService {
   }
 
   public EliminationResult eliminate(UUID uniqueId) {
-    Objects.requireNonNull(uniqueId, "uniqueId");
+    EliminationBatchResult batch = eliminateAll(List.of(uniqueId));
+    return new EliminationResult(batch.changed(), batch.outcome());
+  }
+
+  public EliminationBatchResult eliminateAll(Collection<UUID> uniqueIds) {
+    Objects.requireNonNull(uniqueIds, "uniqueIds");
     if (outcome.isTerminal()) {
-      return new EliminationResult(false, outcome);
+      return new EliminationBatchResult(List.of(), outcome);
     }
 
-    Participant participant = participants.find(uniqueId).orElse(null);
-    if (participant == null || !isAlive(participant.getState()) || participant.getTeamId() == null) {
-      return new EliminationResult(false, outcome);
+    List<UUID> changed = new ArrayList<>();
+    for (UUID uniqueId : uniqueIds) {
+      Objects.requireNonNull(uniqueId, "uniqueIds element");
+      Participant participant = participants.find(uniqueId).orElse(null);
+      if (participant == null
+          || !isAlive(participant.getState())
+          || participant.getTeamId() == null) {
+        continue;
+      }
+      participant.setState(ParticipantState.ELIMINATED);
+      changed.add(uniqueId);
     }
-
-    participant.setState(ParticipantState.ELIMINATED);
+    if (changed.isEmpty()) {
+      return new EliminationBatchResult(List.of(), outcome);
+    }
     Map<Integer, Integer> aliveByTeam = aliveByTeam();
     outcome = switch (aliveByTeam.size()) {
       case 0 -> MatchOutcome.draw(aliveByTeam);
       case 1 -> MatchOutcome.victory(aliveByTeam.keySet().iterator().next(), aliveByTeam);
       default -> MatchOutcome.inProgress(aliveByTeam);
     };
-    return new EliminationResult(true, outcome);
+    return new EliminationBatchResult(changed, outcome);
   }
 
   public boolean canEliminate(UUID uniqueId) {

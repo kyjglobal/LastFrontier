@@ -18,6 +18,7 @@ import org.plugin.lastfrontier.border.BorderCoordinator;
 import org.plugin.lastfrontier.game.GameManager;
 import org.plugin.lastfrontier.game.GameState;
 import org.plugin.lastfrontier.match.MatchCoordinator;
+import org.plugin.lastfrontier.downed.DownedCoordinator;
 import org.plugin.lastfrontier.management.DiagnosticService;
 import org.plugin.lastfrontier.management.GameStartCheck;
 import org.plugin.lastfrontier.management.GameStartValidator;
@@ -42,6 +43,7 @@ public final class LastFrontierCommand implements CommandExecutor, TabCompleter 
   private final TeamCoordinator teamCoordinator;
   private final BorderCoordinator borderCoordinator;
   private final MatchCoordinator matchCoordinator;
+  private final DownedCoordinator downedCoordinator;
   private final UiCoordinator uiCoordinator;
   private final SupplyCoordinator supplyCoordinator;
   private final StartingKitService startingKitService;
@@ -55,6 +57,7 @@ public final class LastFrontierCommand implements CommandExecutor, TabCompleter 
       TeamCoordinator teamCoordinator,
       BorderCoordinator borderCoordinator,
       MatchCoordinator matchCoordinator,
+      DownedCoordinator downedCoordinator,
       UiCoordinator uiCoordinator,
       SupplyCoordinator supplyCoordinator,
       StartingKitService startingKitService,
@@ -66,6 +69,7 @@ public final class LastFrontierCommand implements CommandExecutor, TabCompleter 
     this.teamCoordinator = teamCoordinator;
     this.borderCoordinator = borderCoordinator;
     this.matchCoordinator = matchCoordinator;
+    this.downedCoordinator = downedCoordinator;
     this.uiCoordinator = uiCoordinator;
     this.supplyCoordinator = supplyCoordinator;
     this.startingKitService = startingKitService;
@@ -207,6 +211,8 @@ public final class LastFrontierCommand implements CommandExecutor, TabCompleter 
             + " | "
             + matchCoordinator.statusSummary()
             + " | "
+            + downedCoordinator.statusSummary()
+            + " | "
             + uiCoordinator.statusSummary()
             + " | "
             + supplyCoordinator.statusSummary());
@@ -238,6 +244,8 @@ public final class LastFrontierCommand implements CommandExecutor, TabCompleter 
             + borderCoordinator.statusSummary()
             + " | "
             + matchCoordinator.statusSummary()
+            + " | "
+            + downedCoordinator.statusSummary()
             + " | "
             + uiCoordinator.statusSummary()
             + " | "

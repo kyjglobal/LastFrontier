@@ -1,5 +1,7 @@
 package org.plugin.lastfrontier.match;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.logging.Level;
@@ -71,22 +73,39 @@ public final class MatchCoordinator {
   }
 
   public EliminationResult eliminate(Player player) {
-    EliminationResult result = service.eliminate(player.getUniqueId());
-    if (!result.changed()) {
-      return result;
-    }
+    EliminationBatchResult batch = eliminateAll(List.of(player.getUniqueId()));
+    return new EliminationResult(batch.changed(), batch.outcome());
+  }
 
-    teamCoordinator.applyElimination(player);
-    Bukkit.broadcastMessage(
-        ChatColor.RED + "[LastFrontier] " + player.getName() + " 님이 탈락했습니다.");
-    if (result.outcome().isTerminal()) {
+  public EliminationBatchResult eliminateAll(Collection<UUID> uniqueIds) {
+    EliminationBatchResult result = service.eliminateAll(uniqueIds);
+    for (UUID uniqueId : result.eliminatedIds()) {
+      teamCoordinator.applyElimination(uniqueId);
+      String name =
+          Bukkit.getOfflinePlayer(uniqueId).getName() == null
+              ? uniqueId.toString()
+              : Bukkit.getOfflinePlayer(uniqueId).getName();
+      Bukkit.broadcastMessage(
+          ChatColor.RED + "[LastFrontier] " + name + " 님이 탈락했습니다.");
+    }
+    if (result.changed() && result.outcome().isTerminal()) {
       announceAndScheduleEnd(result.outcome());
     }
     return result;
   }
 
+  public void applyEliminatedPlayerState(Player player) {
+    teamCoordinator.applyEliminatedPlayerState(player);
+  }
+
   /** Schedules a one-tick recovery for an unexpected real death before result shutdown runs. */
   public void scheduleDeathRecovery(Player player) {
+    scheduleDeathRecovery(player, () -> teamCoordinator.applyEliminatedPlayerState(player));
+  }
+
+  /** Respawns a player after an unexpected real death, then restores the resolved match state. */
+  public void scheduleDeathRecovery(Player player, Runnable recoveryAction) {
+    Objects.requireNonNull(recoveryAction, "recoveryAction");
     RegisteredBukkitTask recoveryTask = new RegisteredBukkitTask();
     taskRegistry.register(recoveryTask);
     try {
@@ -102,7 +121,7 @@ public final class MatchCoordinator {
                     if (player.isDead()) {
                       player.spigot().respawn();
                     }
-                    teamCoordinator.applyEliminatedPlayerState(player);
+                    recoveryAction.run();
                   });
       recoveryTask.bind(bukkitTask);
     } catch (RuntimeException exception) {

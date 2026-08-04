@@ -102,7 +102,7 @@ public final class CompassListener implements Listener {
             .map(participant -> participant.getState())
             .orElse(null);
     return gameManager.getState() == GameState.RUNNING
-        && (state == ParticipantState.ALIVE || state == ParticipantState.DOWNED);
+        && state == ParticipantState.ALIVE;
   }
 
   private void playerCloseIfPresent(InventoryClickEvent event) {

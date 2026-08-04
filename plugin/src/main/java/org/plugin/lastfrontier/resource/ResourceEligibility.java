@@ -9,8 +9,6 @@ public final class ResourceEligibility {
   private ResourceEligibility() {}
 
   public static boolean canUseCustomDrops(GameState gameState, ParticipantState participantState) {
-    return gameState == GameState.RUNNING
-        && (participantState == ParticipantState.ALIVE
-            || participantState == ParticipantState.DOWNED);
+    return gameState == GameState.RUNNING && participantState == ParticipantState.ALIVE;
   }
 }

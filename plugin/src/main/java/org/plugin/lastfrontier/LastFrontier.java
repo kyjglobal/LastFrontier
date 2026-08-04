@@ -15,6 +15,9 @@ import org.plugin.lastfrontier.combat.CombatListener;
 import org.plugin.lastfrontier.combat.CombatSettings;
 import org.plugin.lastfrontier.compass.CompassCoordinator;
 import org.plugin.lastfrontier.compass.CompassListener;
+import org.plugin.lastfrontier.downed.DownedCoordinator;
+import org.plugin.lastfrontier.downed.DownedListener;
+import org.plugin.lastfrontier.downed.DownedSettings;
 import org.plugin.lastfrontier.game.GameLifecycle;
 import org.plugin.lastfrontier.game.GameManager;
 import org.plugin.lastfrontier.game.GameTaskRegistry;
@@ -49,6 +52,7 @@ public final class LastFrontier extends JavaPlugin {
   private BorderCoordinator borderCoordinator;
   private MatchCoordinator matchCoordinator;
   private CombatCoordinator combatCoordinator;
+  private DownedCoordinator downedCoordinator;
   private UiCoordinator uiCoordinator;
   private SupplyCoordinator supplyCoordinator;
   private CompassCoordinator compassCoordinator;
@@ -61,6 +65,7 @@ public final class LastFrontier extends JavaPlugin {
   private BorderSettings borderSettings;
   private MatchSettings matchSettings;
   private CombatSettings combatSettings;
+  private DownedSettings downedSettings;
   private UiSettings uiSettings;
   private SupplySettings supplySettings;
   private LootSettings lootSettings;
@@ -112,6 +117,14 @@ public final class LastFrontier extends JavaPlugin {
     matchCoordinator =
         new MatchCoordinator(
             this, participantRegistry, teamCoordinator, taskRegistry, matchSettings);
+    downedCoordinator =
+        new DownedCoordinator(
+            this,
+            downedSettings,
+            participantRegistry,
+            matchCoordinator,
+            combatCoordinator,
+            taskRegistry);
     uiCoordinator =
         new UiCoordinator(
             this,
@@ -121,6 +134,7 @@ public final class LastFrontier extends JavaPlugin {
             matchCoordinator,
             taskRegistry,
             uiSettings);
+    uiCoordinator.bindActionBarOverrideProvider(downedCoordinator);
     startingKitService =
         new StartingKitService(new StartingKitRepository(this));
     supplyCoordinator =
@@ -145,6 +159,7 @@ public final class LastFrontier extends JavaPlugin {
             BorderPoint initialCenter = borderCoordinator.getInitialCenter();
             teamCoordinator.prepareGame(initialCenter.x(), initialCenter.z());
             combatCoordinator.prepareGame();
+            downedCoordinator.prepareGame();
             supplyCoordinator.prepareGame();
             compassCoordinator.prepareGame();
             int kitRecipients = startingKitService.giveToInitialParticipants(participantRegistry);
@@ -162,6 +177,7 @@ public final class LastFrontier extends JavaPlugin {
             getLogger().info("Game state changed to RUNNING.");
             teamCoordinator.markRunning();
             matchCoordinator.startGame();
+            downedCoordinator.startGame();
             borderCoordinator.startGame();
             supplyCoordinator.startGame();
             uiCoordinator.startGame();
@@ -176,6 +192,9 @@ public final class LastFrontier extends JavaPlugin {
           public void onResetting() {
             getLogger().info("Game state changed to RESETTING.");
             RuntimeException failure = null;
+            failure =
+                runCleanupStep(
+                    "LF-RESET-DOWNED", "downed runtime", downedCoordinator::resetGame, failure);
             failure = runCleanupStep("LF-RESET-UI", "game UI", uiCoordinator::resetGame, failure);
             failure =
                 runCleanupStep(
@@ -221,6 +240,7 @@ public final class LastFrontier extends JavaPlugin {
             borderCoordinator,
             matchCoordinator,
             combatCoordinator,
+            downedCoordinator,
             uiCoordinator,
             supplyCoordinator,
             compassCoordinator,
@@ -238,6 +258,7 @@ public final class LastFrontier extends JavaPlugin {
             teamCoordinator,
             borderCoordinator,
             matchCoordinator,
+            downedCoordinator,
             uiCoordinator,
             supplyCoordinator,
             startingKitService,
@@ -251,9 +272,11 @@ public final class LastFrontier extends JavaPlugin {
         .registerEvents(
             new ParticipantListener(gameManager, teamCoordinator, recoveryCoordinator), this);
     getServer().getPluginManager().registerEvents(
-        new MatchListener(gameManager, matchCoordinator, combatCoordinator), this);
+        new MatchListener(gameManager, matchCoordinator, combatCoordinator, downedCoordinator), this);
     getServer().getPluginManager().registerEvents(
         new CombatListener(gameManager, combatCoordinator), this);
+    getServer().getPluginManager().registerEvents(
+        new DownedListener(gameManager, downedCoordinator, combatCoordinator), this);
     getServer().getPluginManager().registerEvents(
         new UiListener(gameManager, uiCoordinator), this);
     getServer().getPluginManager().registerEvents(
@@ -280,6 +303,7 @@ public final class LastFrontier extends JavaPlugin {
       teamSettings = TeamSettings.from(getConfig());
       matchSettings = MatchSettings.from(getConfig());
       combatSettings = CombatSettings.from(getConfig());
+      downedSettings = DownedSettings.from(getConfig());
       uiSettings = UiSettings.from(getConfig());
       recoveryCoordinator = new RecoveryCoordinator(this, worldName);
       recoveryCoordinator.initialize();

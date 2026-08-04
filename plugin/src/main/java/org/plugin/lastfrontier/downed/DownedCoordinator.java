@@ -1,0 +1,452 @@
+package org.plugin.lastfrontier.downed;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.logging.Level;
+import org.bukkit.Bukkit;
+import org.bukkit.ChatColor;
+import org.bukkit.Location;
+import org.bukkit.attribute.Attribute;
+import org.bukkit.attribute.AttributeInstance;
+import org.bukkit.entity.Player;
+import org.bukkit.plugin.java.JavaPlugin;
+import org.bukkit.scheduler.BukkitTask;
+import org.plugin.lastfrontier.combat.CombatCoordinator;
+import org.plugin.lastfrontier.game.GameTaskRegistry;
+import org.plugin.lastfrontier.match.EliminationBatchResult;
+import org.plugin.lastfrontier.match.MatchCoordinator;
+import org.plugin.lastfrontier.participant.Participant;
+import org.plugin.lastfrontier.participant.ParticipantRegistry;
+import org.plugin.lastfrontier.participant.ParticipantState;
+import org.plugin.lastfrontier.ui.ActionBarOverrideProvider;
+import org.plugin.lastfrontier.ui.UiMessage;
+
+/** Connects downed timers and revive progress to Bukkit players and match elimination. */
+public final class DownedCoordinator implements ActionBarOverrideProvider {
+
+  private static final double MAX_REVIVER_MOVEMENT_SQUARED = 0.25 * 0.25;
+
+  private final JavaPlugin plugin;
+  private final DownedSettings settings;
+  private final ParticipantRegistry participants;
+  private final MatchCoordinator matchCoordinator;
+  private final CombatCoordinator combatCoordinator;
+  private final GameTaskRegistry taskRegistry;
+  private final DownedService service;
+  private final DownedUiComposer uiComposer = new DownedUiComposer();
+  private DownedTicker ticker;
+  private boolean prepared;
+
+  public DownedCoordinator(
+      JavaPlugin plugin,
+      DownedSettings settings,
+      ParticipantRegistry participants,
+      MatchCoordinator matchCoordinator,
+      CombatCoordinator combatCoordinator,
+      GameTaskRegistry taskRegistry) {
+    this.plugin = Objects.requireNonNull(plugin, "plugin");
+    this.settings = Objects.requireNonNull(settings, "settings");
+    this.participants = Objects.requireNonNull(participants, "participants");
+    this.matchCoordinator = Objects.requireNonNull(matchCoordinator, "matchCoordinator");
+    this.combatCoordinator = Objects.requireNonNull(combatCoordinator, "combatCoordinator");
+    this.taskRegistry = Objects.requireNonNull(taskRegistry, "taskRegistry");
+    this.service = new DownedService(settings);
+  }
+
+  public void prepareGame() {
+    if (prepared) {
+      throw new IllegalStateException("Downed runtime is already prepared");
+    }
+    service.clear();
+    prepared = true;
+  }
+
+  public void startGame() {
+    if (!prepared || ticker != null) {
+      return;
+    }
+    DownedTicker newTicker = new DownedTicker();
+    ticker = newTicker;
+    taskRegistry.register(newTicker);
+    try {
+      newTicker.schedule();
+    } catch (RuntimeException exception) {
+      newTicker.cancel();
+      throw exception;
+    }
+  }
+
+  public void resetGame() {
+    if (ticker != null) {
+      ticker.cancel();
+    }
+    for (Participant participant : participants.all()) {
+      Player player = Bukkit.getPlayer(participant.getUniqueId());
+      if (player != null && player.isOnline()) {
+        restorePose(player);
+      }
+    }
+    service.clear();
+    ticker = null;
+    prepared = false;
+  }
+
+  public boolean isDowned(UUID playerId) {
+    return prepared && service.isDowned(playerId);
+  }
+
+  public boolean handleLethalDamage(Player target, Optional<Player> attacker) {
+    Participant participant = participants.find(target.getUniqueId()).orElse(null);
+    if (!prepared || participant == null || matchCoordinator.getOutcome().isTerminal()) {
+      return false;
+    }
+    if (participant.getState() == ParticipantState.ALIVE) {
+      return putDown(target, attacker.map(Player::getUniqueId).orElse(null), true);
+    }
+    if (participant.getState() == ParticipantState.DOWNED) {
+      UUID rewardId =
+          attacker
+              .filter(player -> !player.getUniqueId().equals(target.getUniqueId()))
+              .map(Player::getUniqueId)
+              .or(() -> service.record(target.getUniqueId()).flatMap(DownedRecord::attackerId))
+              .orElse(null);
+      finalizeEliminations(singleReward(target.getUniqueId(), rewardId), List.of(target.getUniqueId()));
+      return true;
+    }
+    return false;
+  }
+
+  /** Applies the same state transition when a mod bypasses the normal lethal-damage interception. */
+  public boolean handleUnexpectedDeath(Player target, Player killer) {
+    Participant participant = participants.find(target.getUniqueId()).orElse(null);
+    if (!prepared || participant == null || matchCoordinator.getOutcome().isTerminal()) {
+      return false;
+    }
+    UUID attackerId =
+        killer == null || killer.getUniqueId().equals(target.getUniqueId())
+            ? null
+            : killer.getUniqueId();
+    if (participant.getState() == ParticipantState.ALIVE) {
+      return putDown(target, attackerId, false);
+    }
+    if (participant.getState() == ParticipantState.DOWNED) {
+      UUID rewardId =
+          attackerId != null
+              ? attackerId
+              : service.record(target.getUniqueId()).flatMap(DownedRecord::attackerId).orElse(null);
+      finalizeEliminations(singleReward(target.getUniqueId(), rewardId), List.of(target.getUniqueId()));
+      return true;
+    }
+    return false;
+  }
+
+  public void handleRespawn(Player player) {
+    ParticipantState state =
+        participants.find(player.getUniqueId()).map(Participant::getState).orElse(null);
+    if (state == ParticipantState.DOWNED) {
+      applyDownedPlayerState(player, true);
+    } else if (state == ParticipantState.ELIMINATED) {
+      matchCoordinator.applyEliminatedPlayerState(player);
+    }
+  }
+
+  public void handleJoin(Player player) {
+    if (isDowned(player.getUniqueId())) {
+      applyDownedPlayerState(player, false);
+    }
+  }
+
+  public void handleQuit(Player player) {
+    service.cancelReviveFor(player.getUniqueId());
+  }
+
+  public boolean startRevive(Player reviver, Player target) {
+    if (!prepared || !reviver.isSneaking() || !canRevive(reviver, target)) {
+      return false;
+    }
+    Location origin = reviver.getLocation();
+    boolean started =
+        service.startRevive(
+            reviver.getUniqueId(),
+            target.getUniqueId(),
+            origin.getWorld().getUID(),
+            origin.getX(),
+            origin.getY(),
+            origin.getZ());
+    if (started) {
+      reviver.sendMessage(
+          ChatColor.RED
+              + "( LastFrontier ) "
+              + ChatColor.WHITE
+              + target.getName()
+              + "님을 구조하기 시작했습니다.");
+    }
+    return started;
+  }
+
+  public void cancelReviveFor(UUID playerId) {
+    service.cancelReviveFor(playerId);
+  }
+
+  @Override
+  public Optional<UiMessage> actionBar(UUID playerId) {
+    if (!prepared) {
+      return Optional.empty();
+    }
+    Optional<ReviveSession> session = service.reviveForPlayer(playerId);
+    if (session.isPresent()) {
+      return Optional.of(
+          uiComposer.reviving(
+              service.reviveProgressPercent(playerId),
+              service.reviveRemainingSeconds(playerId)));
+    }
+    if (!service.isDowned(playerId)) {
+      return Optional.empty();
+    }
+    return Optional.of(uiComposer.downed(service.remainingSeconds(playerId)));
+  }
+
+  public String statusSummary() {
+    return "downed="
+        + (prepared ? "active" : "inactive")
+        + ", players="
+        + service.records().size()
+        + ", revives="
+        + service.reviveSessions().size()
+        + ", bleedout="
+        + settings.bleedoutSeconds()
+        + "s, revive="
+        + settings.reviveDurationSeconds()
+        + 's';
+  }
+
+  private boolean putDown(Player target, UUID attackerId, boolean applyPlayerState) {
+    Participant participant = participants.find(target.getUniqueId()).orElse(null);
+    if (participant == null
+        || participant.getState() != ParticipantState.ALIVE
+        || participant.getTeamId() == null) {
+      return false;
+    }
+    if (!DownedTeamPolicy.hasOtherStandingTeammate(participants.all(), participant)) {
+      eliminateTeamWithoutDowning(participant.getTeamId(), target.getUniqueId(), attackerId);
+      return true;
+    }
+    if (!service.putDown(target.getUniqueId(), attackerId)) {
+      return false;
+    }
+    participant.setState(ParticipantState.DOWNED);
+    if (applyPlayerState && !target.isDead()) {
+      applyDownedPlayerState(target, true);
+    }
+    target.sendTitle(
+        ChatColor.DARK_RED + "기절했습니다!",
+        ChatColor.WHITE + "팀원의 구조를 기다리세요",
+        0,
+        40,
+        10);
+    Player attacker = attackerId == null ? null : Bukkit.getPlayer(attackerId);
+    if (attacker != null && attacker.isOnline()) {
+      attacker.sendMessage(
+          ChatColor.RED
+              + "( LastFrontier ) "
+              + ChatColor.WHITE
+              + target.getName()
+              + "님을 기절시켰습니다!");
+    }
+
+    return true;
+  }
+
+  private void eliminateTeamWithoutDowning(int teamId, UUID lethalTargetId, UUID attackerId) {
+    List<UUID> targetIds = DownedTeamPolicy.activeTeamMembers(participants.all(), teamId);
+    Map<UUID, UUID> rewardIds = rewardIds(targetIds);
+    rewardIds.put(lethalTargetId, attackerId);
+    finalizeEliminations(rewardIds, targetIds);
+  }
+
+  private void finalizeEliminations(Map<UUID, UUID> rewardIds, List<UUID> targetIds) {
+    for (UUID targetId : targetIds) {
+      service.removeDowned(targetId);
+      Player target = Bukkit.getPlayer(targetId);
+      if (target != null && target.isOnline()) {
+        restorePose(target);
+      }
+    }
+    EliminationBatchResult result = matchCoordinator.eliminateAll(targetIds);
+    for (UUID eliminatedId : result.eliminatedIds()) {
+      UUID rewardId = rewardIds.get(eliminatedId);
+      Player rewardPlayer = rewardId == null ? null : Bukkit.getPlayer(rewardId);
+      if (rewardPlayer != null && rewardPlayer.isOnline()) {
+        combatCoordinator.rewardKill(rewardPlayer);
+      }
+    }
+  }
+
+  private Map<UUID, UUID> rewardIds(List<UUID> targetIds) {
+    Map<UUID, UUID> rewardIds = new LinkedHashMap<>();
+    for (UUID targetId : targetIds) {
+      rewardIds.put(
+          targetId, service.record(targetId).flatMap(DownedRecord::attackerId).orElse(null));
+    }
+    return rewardIds;
+  }
+
+  private Map<UUID, UUID> singleReward(UUID targetId, UUID rewardId) {
+    Map<UUID, UUID> rewards = new LinkedHashMap<>();
+    rewards.put(targetId, rewardId);
+    return rewards;
+  }
+
+  private void tick() {
+    for (ReviveSession session : new ArrayList<>(service.reviveSessions())) {
+      if (!isReviveValid(session)) {
+        service.cancelReviveFor(session.targetId());
+      }
+    }
+    Map<UUID, UUID> rewardIds =
+        rewardIds(service.records().stream().map(DownedRecord::targetId).toList());
+    DownedTickResult result = service.advance();
+    if (!result.bledOut().isEmpty()) {
+      finalizeEliminations(rewardIds, result.bledOut());
+    }
+    for (ReviveCompletion completion : result.revived()) {
+      completeRevive(completion);
+    }
+    for (DownedRecord record : service.records()) {
+      Player player = Bukkit.getPlayer(record.targetId());
+      if (player != null && player.isOnline() && !player.isDead()) {
+        player.setSprinting(false);
+        player.setSwimming(true);
+      }
+    }
+  }
+
+  private boolean isReviveValid(ReviveSession session) {
+    Player reviver = Bukkit.getPlayer(session.reviverId());
+    Player target = Bukkit.getPlayer(session.targetId());
+    if (reviver == null
+        || target == null
+        || !reviver.isOnline()
+        || !target.isOnline()
+        || !reviver.isSneaking()
+        || !canRevive(reviver, target)) {
+      return false;
+    }
+    Location current = reviver.getLocation();
+    if (!current.getWorld().getUID().equals(session.originWorldId())) {
+      return false;
+    }
+    double dx = current.getX() - session.originX();
+    double dy = current.getY() - session.originY();
+    double dz = current.getZ() - session.originZ();
+    return dx * dx + dy * dy + dz * dz <= MAX_REVIVER_MOVEMENT_SQUARED;
+  }
+
+  private boolean canRevive(Player reviver, Player target) {
+    Participant reviverParticipant = participants.find(reviver.getUniqueId()).orElse(null);
+    Participant targetParticipant = participants.find(target.getUniqueId()).orElse(null);
+    if (reviverParticipant == null
+        || targetParticipant == null
+        || reviverParticipant.getState() != ParticipantState.ALIVE
+        || targetParticipant.getState() != ParticipantState.DOWNED
+        || reviverParticipant.getTeamId() == null
+        || !reviverParticipant.getTeamId().equals(targetParticipant.getTeamId())
+        || !reviver.getWorld().equals(target.getWorld())) {
+      return false;
+    }
+    return reviver.getLocation().distanceSquared(target.getLocation())
+        <= settings.reviveRangeBlocks() * settings.reviveRangeBlocks();
+  }
+
+  private void completeRevive(ReviveCompletion completion) {
+    Participant participant = participants.find(completion.targetId()).orElse(null);
+    if (participant == null || participant.getState() != ParticipantState.DOWNED) {
+      return;
+    }
+    participant.setState(ParticipantState.ALIVE);
+    Player target = Bukkit.getPlayer(completion.targetId());
+    if (target != null && target.isOnline() && !target.isDead()) {
+      restorePose(target);
+      AttributeInstance maximumHealth = target.getAttribute(Attribute.GENERIC_MAX_HEALTH);
+      double maximum = maximumHealth == null ? 20.0 : maximumHealth.getValue();
+      target.setHealth(Math.max(1.0, maximum * settings.reviveHealthRatio()));
+      target.sendTitle(
+          ChatColor.GREEN + "구조되었습니다!", ChatColor.WHITE + "전투에 복귀했습니다", 0, 30, 10);
+    }
+    Player reviver = Bukkit.getPlayer(completion.reviverId());
+    if (reviver != null && reviver.isOnline()) {
+      reviver.sendMessage(
+          ChatColor.RED
+              + "( LastFrontier ) "
+              + ChatColor.WHITE
+              + (target == null ? completion.targetId() : target.getName())
+              + "님을 구조했습니다!");
+    }
+  }
+
+  private void applyDownedPlayerState(Player player, boolean resetHealth) {
+    player.closeInventory();
+    if (resetHealth) {
+      player.setAbsorptionAmount(0.0);
+      AttributeInstance maximumHealth = player.getAttribute(Attribute.GENERIC_MAX_HEALTH);
+      double maximum = maximumHealth == null ? 20.0 : maximumHealth.getValue();
+      player.setHealth(maximum);
+    }
+    player.setSprinting(false);
+    player.setSwimming(true);
+  }
+
+  private void restorePose(Player player) {
+    try {
+      player.setSwimming(false);
+      player.setSprinting(false);
+    } catch (RuntimeException exception) {
+      plugin
+          .getLogger()
+          .log(Level.WARNING, "Failed to restore downed pose for " + player.getName(), exception);
+    }
+  }
+
+  private final class DownedTicker implements Runnable, GameTaskRegistry.CancellableTask {
+
+    private BukkitTask task;
+    private boolean cancelled;
+
+    void schedule() {
+      task =
+          Bukkit.getScheduler()
+              .runTaskTimer(plugin, this, settings.updateTicks(), settings.updateTicks());
+    }
+
+    @Override
+    public void run() {
+      try {
+        tick();
+      } catch (RuntimeException exception) {
+        plugin
+            .getLogger()
+            .log(Level.SEVERE, "Downed runtime tick failed without stopping the match.", exception);
+      }
+    }
+
+    @Override
+    public void cancel() {
+      if (cancelled) {
+        return;
+      }
+      cancelled = true;
+      if (task != null) {
+        task.cancel();
+      }
+      taskRegistry.unregister(this);
+      if (ticker == this) {
+        ticker = null;
+      }
+    }
+  }
+}

@@ -55,6 +55,8 @@ public final class UiCoordinator {
   private MatchOutcome displayedResult;
   private long uiElapsedTicks;
   private boolean prepared;
+  private ActionBarOverrideProvider actionBarOverrideProvider = ActionBarOverrideProvider.NONE;
+  private boolean actionBarOverrideProviderBound;
 
   public UiCoordinator(
       JavaPlugin plugin,
@@ -95,6 +97,14 @@ public final class UiCoordinator {
       plugin.getLogger().log(
           Level.WARNING, "Game UI preparation failed without stopping the game.", exception);
     }
+  }
+
+  public void bindActionBarOverrideProvider(ActionBarOverrideProvider provider) {
+    if (actionBarOverrideProviderBound) {
+      throw new IllegalStateException("Action bar override provider is already bound");
+    }
+    actionBarOverrideProvider = Objects.requireNonNull(provider, "provider");
+    actionBarOverrideProviderBound = true;
   }
 
   public void startGame() {
@@ -347,11 +357,17 @@ public final class UiCoordinator {
               outsideNextBorder,
               outsideCurrentBorder,
               showCurrentBorderWarning);
+      UiMessage actionBar =
+          outcome.isTerminal()
+              ? frame.actionBar()
+              : actionBarOverrideProvider
+                  .actionBar(player.getUniqueId())
+                  .orElse(frame.actionBar());
       player
           .spigot()
           .sendMessage(
               ChatMessageType.ACTION_BAR,
-              TextComponent.fromLegacyText(toLegacyText(frame.actionBar())));
+              TextComponent.fromLegacyText(toLegacyText(actionBar)));
       updateCenterWarning(player, participant.getState(), outcome, outsideCurrentBorder, frame);
     } catch (RuntimeException exception) {
       logPlayerFailure(player, "action bar", exception);

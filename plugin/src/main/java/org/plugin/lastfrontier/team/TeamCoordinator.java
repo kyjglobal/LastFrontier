@@ -203,10 +203,15 @@ public final class TeamCoordinator {
   }
 
   public void applyElimination(Player player) {
-    participants
-        .find(player.getUniqueId())
-        .ifPresent(this::removeTeamEntry);
-    applyEliminatedPlayerState(player);
+    applyElimination(player.getUniqueId());
+  }
+
+  public void applyElimination(UUID uniqueId) {
+    participants.find(uniqueId).ifPresent(this::removeTeamEntry);
+    Player player = Bukkit.getPlayer(uniqueId);
+    if (player != null && player.isOnline()) {
+      applyEliminatedPlayerState(player);
+    }
   }
 
   public void applyEliminatedPlayerState(Player player) {
