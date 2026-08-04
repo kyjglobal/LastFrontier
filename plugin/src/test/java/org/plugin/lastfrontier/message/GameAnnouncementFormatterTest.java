@@ -36,4 +36,27 @@ class GameAnnouncementFormatterTest {
             + "자기장이 줄어듭니다!",
         message);
   }
+
+  @Test
+  void formatsCompassUpdateAnnouncement() {
+    String message = GameAnnouncementFormatter.compassUpdated();
+
+    assertEquals("( LastFrontier ) 나침반이 업데이트 되었습니다", ChatColor.stripColor(message));
+    assertEquals(
+        ChatColor.RED
+            + "( LastFrontier ) "
+            + ChatColor.WHITE
+            + "나침반이 업데이트 되었습니다",
+        message);
+  }
+
+  @Test
+  void formatsCompassSupplyTrackingMessages() {
+    assertEquals(
+        "( LastFrontier ) ( 1188, -978 ) 보급상자를 추적합니다!",
+        ChatColor.stripColor(GameAnnouncementFormatter.compassTrackingSupply(1188, -978)));
+    assertEquals(
+        "( LastFrontier ) 추적할 보급상자가 없습니다!",
+        ChatColor.stripColor(GameAnnouncementFormatter.compassSupplyUnavailable()));
+  }
 }
