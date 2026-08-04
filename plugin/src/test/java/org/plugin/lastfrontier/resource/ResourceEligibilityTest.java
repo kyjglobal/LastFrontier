@@ -12,7 +12,7 @@ class ResourceEligibilityTest {
   @Test
   void onlyLivingParticipantsInRunningGameUseCustomDrops() {
     assertTrue(ResourceEligibility.canUseCustomDrops(GameState.RUNNING, ParticipantState.ALIVE));
-    assertTrue(ResourceEligibility.canUseCustomDrops(GameState.RUNNING, ParticipantState.DOWNED));
+    assertFalse(ResourceEligibility.canUseCustomDrops(GameState.RUNNING, ParticipantState.DOWNED));
     assertFalse(ResourceEligibility.canUseCustomDrops(GameState.IDLE, ParticipantState.ALIVE));
     assertFalse(
         ResourceEligibility.canUseCustomDrops(GameState.RUNNING, ParticipantState.ELIMINATED));

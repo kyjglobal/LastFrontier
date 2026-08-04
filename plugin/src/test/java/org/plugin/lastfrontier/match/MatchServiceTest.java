@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.UUID;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.plugin.lastfrontier.participant.Participant;
@@ -108,6 +109,25 @@ class MatchServiceTest {
     service.start();
 
     assertEquals(MatchOutcomeType.IN_PROGRESS, service.getOutcome().type());
+  }
+
+  @Test
+  void eliminatingAnEntireDownedTeamCalculatesOutcomeOnceAfterTheBatch() {
+    Participant first = participants.registerInitial(UUID.randomUUID(), "first", 1);
+    Participant second = participants.registerInitial(UUID.randomUUID(), "second", 1);
+    first.setState(ParticipantState.DOWNED);
+    second.setState(ParticipantState.DOWNED);
+    register("winner", 2);
+    service.start();
+
+    EliminationBatchResult result =
+        service.eliminateAll(List.of(first.getUniqueId(), second.getUniqueId()));
+
+    assertEquals(List.of(first.getUniqueId(), second.getUniqueId()), result.eliminatedIds());
+    assertEquals(MatchOutcomeType.VICTORY, result.outcome().type());
+    assertEquals(2, result.outcome().winningTeamId());
+    assertEquals(ParticipantState.ELIMINATED, first.getState());
+    assertEquals(ParticipantState.ELIMINATED, second.getState());
   }
 
   private UUID register(String name, int teamId) {
