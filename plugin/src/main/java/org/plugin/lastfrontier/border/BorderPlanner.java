@@ -11,12 +11,25 @@ public final class BorderPlanner {
   public BorderPlan create(BorderSettings settings, Random random) {
     Objects.requireNonNull(settings, "settings");
     Objects.requireNonNull(random, "random");
-
-    List<BorderStageTarget> targets = new ArrayList<>();
     BorderPoint center =
         new BorderPoint(
             randomBetween(settings.minCenterX(), settings.maxCenterX(), random),
             randomBetween(settings.minCenterZ(), settings.maxCenterZ(), random));
+    return create(settings, random, center);
+  }
+
+  public BorderPlan create(BorderSettings settings, Random random, BorderPoint initialCenter) {
+    Objects.requireNonNull(settings, "settings");
+    Objects.requireNonNull(random, "random");
+    Objects.requireNonNull(initialCenter, "initialCenter");
+    double initialHalfSize = settings.stages().get(0).size() / 2.0;
+    if (Math.abs(initialCenter.x()) + initialHalfSize > 29_999_984.0
+        || Math.abs(initialCenter.z()) + initialHalfSize > 29_999_984.0) {
+      throw new IllegalArgumentException("initial border must stay within the Minecraft world limit");
+    }
+
+    List<BorderStageTarget> targets = new ArrayList<>();
+    BorderPoint center = initialCenter;
     targets.add(new BorderStageTarget(settings.stages().get(0), center));
 
     for (int index = 1; index < settings.stages().size(); index++) {

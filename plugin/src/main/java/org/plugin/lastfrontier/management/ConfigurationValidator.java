@@ -11,6 +11,10 @@ public final class ConfigurationValidator {
   public static void validateMain(ConfigurationSection configuration) {
     requireBoolean(configuration, "settings.debug");
     requireString(configuration, "game.world");
+    requireString(configuration, "worlds.lobby.name");
+    requireNumber(configuration, "worlds.match.region-size");
+    requireInteger(configuration, "worlds.match.region-spacing");
+    requireInteger(configuration, "worlds.match.matches-before-reset");
     requireInteger(configuration, "game.end-delay-seconds");
     requireInteger(configuration, "game.min-players");
     requireInteger(configuration, "game.max-players");

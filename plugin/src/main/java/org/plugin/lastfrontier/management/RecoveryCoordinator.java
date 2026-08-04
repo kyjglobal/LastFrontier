@@ -19,15 +19,18 @@ public final class RecoveryCoordinator {
 
   private final JavaPlugin plugin;
   private final String configuredWorldName;
+  private final String fallbackWorldName;
   private final RecoveryRepository repository;
   private final Clock clock;
   private RecoveryState state = RecoveryState.empty();
   private int interruptedSessionsRecovered;
 
-  public RecoveryCoordinator(JavaPlugin plugin, String configuredWorldName) {
+  public RecoveryCoordinator(
+      JavaPlugin plugin, String configuredWorldName, String fallbackWorldName) {
     this(
         plugin,
         configuredWorldName,
+        fallbackWorldName,
         new RecoveryRepository(new File(plugin.getDataFolder(), "recovery.yml")),
         Clock.systemUTC());
   }
@@ -35,10 +38,12 @@ public final class RecoveryCoordinator {
   RecoveryCoordinator(
       JavaPlugin plugin,
       String configuredWorldName,
+      String fallbackWorldName,
       RecoveryRepository repository,
       Clock clock) {
     this.plugin = Objects.requireNonNull(plugin, "plugin");
     this.configuredWorldName = Objects.requireNonNull(configuredWorldName, "configuredWorldName");
+    this.fallbackWorldName = Objects.requireNonNull(fallbackWorldName, "fallbackWorldName");
     this.repository = Objects.requireNonNull(repository, "repository");
     this.clock = Objects.requireNonNull(clock, "clock");
   }
@@ -162,7 +167,11 @@ public final class RecoveryCoordinator {
       return false;
     }
     try {
-      snapshot.restore(player);
+      World fallbackWorld = Bukkit.getWorld(fallbackWorldName);
+      if (fallbackWorld == null) {
+        throw new IllegalStateException("Recovery fallback world is not loaded: " + fallbackWorldName);
+      }
+      snapshot.restore(player, fallbackWorld);
       state.pendingPlayers.remove(player.getUniqueId());
       repository.save(state);
       player.sendMessage(ChatColor.GREEN + "중단되었거나 종료된 경기 이전 상태가 복구되었습니다.");

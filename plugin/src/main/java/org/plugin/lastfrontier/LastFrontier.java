@@ -47,6 +47,10 @@ import org.plugin.lastfrontier.team.TeamSettings;
 import org.plugin.lastfrontier.ui.UiCoordinator;
 import org.plugin.lastfrontier.ui.UiListener;
 import org.plugin.lastfrontier.ui.UiSettings;
+import org.plugin.lastfrontier.world.MatchRegion;
+import org.plugin.lastfrontier.world.MatchWorldCoordinator;
+import org.plugin.lastfrontier.world.WorldRotationSettings;
+import org.plugin.lastfrontier.world.WorldRoutingListener;
 
 public final class LastFrontier extends JavaPlugin {
 
@@ -74,6 +78,8 @@ public final class LastFrontier extends JavaPlugin {
   private SupplySettings supplySettings;
   private LootSettings lootSettings;
   private ManagementSettings managementSettings;
+  private WorldRotationSettings worldRotationSettings;
+  private MatchWorldCoordinator matchWorldCoordinator;
 
   @Override
   public void onEnable() {
@@ -118,7 +124,7 @@ public final class LastFrontier extends JavaPlugin {
   private void initializeGameSystems() {
     GameTaskRegistry taskRegistry = new GameTaskRegistry();
     participantRegistry = new ParticipantRegistry();
-    String worldName = getConfig().getString("game.world", "").trim();
+    String worldName = worldRotationSettings.matchWorldName();
     gameStartValidator = new GameStartValidator(worldName, managementSettings);
     teamCoordinator =
         new TeamCoordinator(this, worldName, teamSettings, new Random(), participantRegistry);
@@ -169,8 +175,9 @@ public final class LastFrontier extends JavaPlugin {
           @Override
           public void onPreparing() {
             getLogger().info("Game state changed to PREPARING.");
+            MatchRegion region = matchWorldCoordinator.prepareNextMatch();
             recoveryCoordinator.beginGame(Bukkit.getOnlinePlayers());
-            borderCoordinator.prepareGame();
+            borderCoordinator.prepareGame(new BorderPoint(region.centerX(), region.centerZ()));
             BorderPoint initialCenter = borderCoordinator.getInitialCenter();
             teamCoordinator.prepareGame(initialCenter.x(), initialCenter.z());
             combatCoordinator.prepareGame();
@@ -236,6 +243,12 @@ public final class LastFrontier extends JavaPlugin {
             failure =
                 runCleanupStep(
                     "LF-RESET-BORDER", "world border", borderCoordinator::resetGame, failure);
+            failure =
+                runCleanupStep(
+                    "LF-RESET-LOBBY",
+                    "lobby routing",
+                    matchWorldCoordinator::returnOnlinePlayersToLobby,
+                    failure);
             boolean runtimeRestoreSucceeded = failure == null;
             failure =
                 runCleanupStep(
@@ -267,7 +280,8 @@ public final class LastFrontier extends JavaPlugin {
             uiCoordinator,
             supplyCoordinator,
             compassCoordinator,
-            recoveryCoordinator);
+            recoveryCoordinator,
+            matchWorldCoordinator);
 
     PluginCommand command = getCommand("lf");
     if (command == null) {
@@ -294,6 +308,9 @@ public final class LastFrontier extends JavaPlugin {
         .getPluginManager()
         .registerEvents(
             new ParticipantListener(gameManager, teamCoordinator, recoveryCoordinator), this);
+    getServer()
+        .getPluginManager()
+        .registerEvents(new WorldRoutingListener(gameManager, matchWorldCoordinator), this);
     getServer().getPluginManager().registerEvents(
         new MatchListener(gameManager, matchCoordinator, combatCoordinator, downedCoordinator), this);
     getServer().getPluginManager().registerEvents(
@@ -317,10 +334,10 @@ public final class LastFrontier extends JavaPlugin {
   private void validateConfiguration() {
     try {
       ConfigurationValidator.validateMain(getConfig());
-      String worldName = getConfig().getString("game.world", "").trim();
-      if (worldName.isEmpty()) {
-        throw new IllegalStateException("Configuration value 'game.world' must not be blank.");
-      }
+      worldRotationSettings = WorldRotationSettings.from(getConfig());
+      matchWorldCoordinator = new MatchWorldCoordinator(this, worldRotationSettings);
+      matchWorldCoordinator.initialize();
+      String worldName = worldRotationSettings.matchWorldName();
       if (getServer().getWorld(worldName) == null) {
         throw new IllegalStateException("Configured game world is not loaded: " + worldName);
       }
@@ -330,9 +347,14 @@ public final class LastFrontier extends JavaPlugin {
       combatSettings = CombatSettings.from(getConfig());
       downedSettings = DownedSettings.from(getConfig());
       uiSettings = UiSettings.from(getConfig());
-      recoveryCoordinator = new RecoveryCoordinator(this, worldName);
+      recoveryCoordinator =
+          new RecoveryCoordinator(this, worldName, worldRotationSettings.lobbyWorldName());
       recoveryCoordinator.initialize();
       borderSettings = BorderConfigurationLoader.load(this);
+      if (borderSettings.stages().get(0).size() > worldRotationSettings.regionSize()) {
+        throw new IllegalStateException(
+            "The first border size must not exceed worlds.match.region-size.");
+      }
       supplySettings = ResourceConfigurationLoader.loadSupply(this);
       lootSettings = ResourceConfigurationLoader.loadLoot(this);
     } catch (RuntimeException exception) {

@@ -45,6 +45,19 @@ class BorderPlannerTest {
     }
   }
 
+  @Test
+  void acceptsARegionCenterAsTheFirstBorderCenter() {
+    BorderSettings settings = settings(List.of(stage(2500), stage(1000), stage(10)));
+    BorderPoint regionCenter = new BorderPoint(4000, -4000);
+
+    BorderPlan plan = planner.create(settings, new Random(42L), regionCenter);
+
+    assertEquals(regionCenter, plan.targets().get(0).center());
+    for (int index = 1; index < plan.targets().size(); index++) {
+      assertTrue(planner.contains(plan.targets().get(index - 1), plan.targets().get(index)));
+    }
+  }
+
   private BorderSettings settings(List<BorderStage> stages) {
     return new BorderSettings(-1000, 1000, -1000, 1000, 5, 15, 20, 0.25, stages);
   }

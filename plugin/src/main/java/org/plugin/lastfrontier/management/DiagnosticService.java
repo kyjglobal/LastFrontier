@@ -13,6 +13,7 @@ import org.plugin.lastfrontier.participant.ParticipantRegistry;
 import org.plugin.lastfrontier.resource.SupplyCoordinator;
 import org.plugin.lastfrontier.team.TeamCoordinator;
 import org.plugin.lastfrontier.ui.UiCoordinator;
+import org.plugin.lastfrontier.world.MatchWorldCoordinator;
 
 /** Produces a compact administrator-only snapshot of every active game subsystem. */
 public final class DiagnosticService {
@@ -30,6 +31,7 @@ public final class DiagnosticService {
   private final SupplyCoordinator supply;
   private final CompassCoordinator compass;
   private final RecoveryCoordinator recovery;
+  private final MatchWorldCoordinator worlds;
 
   public DiagnosticService(
       GameManager gameManager,
@@ -44,7 +46,8 @@ public final class DiagnosticService {
       UiCoordinator ui,
       SupplyCoordinator supply,
       CompassCoordinator compass,
-      RecoveryCoordinator recovery) {
+      RecoveryCoordinator recovery,
+      MatchWorldCoordinator worlds) {
     this.gameManager = Objects.requireNonNull(gameManager, "gameManager");
     this.settings = Objects.requireNonNull(settings, "settings");
     this.startValidator = Objects.requireNonNull(startValidator, "startValidator");
@@ -58,6 +61,7 @@ public final class DiagnosticService {
     this.supply = Objects.requireNonNull(supply, "supply");
     this.compass = Objects.requireNonNull(compass, "compass");
     this.recovery = Objects.requireNonNull(recovery, "recovery");
+    this.worlds = Objects.requireNonNull(worlds, "worlds");
   }
 
   public List<String> snapshot() {
@@ -88,6 +92,7 @@ public final class DiagnosticService {
         ui.statusSummary(),
         supply.statusSummary(),
         compass.statusSummary(),
+        worlds.statusSummary(),
         recovery.statusSummary());
   }
 }

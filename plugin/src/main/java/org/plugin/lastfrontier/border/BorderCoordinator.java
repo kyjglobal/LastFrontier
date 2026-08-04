@@ -62,6 +62,10 @@ public final class BorderCoordinator {
   }
 
   public void prepareGame() {
+    prepareGame(null);
+  }
+
+  public void prepareGame(BorderPoint initialCenter) {
     if (prepared) {
       throw new IllegalStateException("Border runtime is already prepared");
     }
@@ -73,7 +77,11 @@ public final class BorderCoordinator {
     WorldBorder border = world.getWorldBorder();
     originalBorder = WorldBorderSnapshot.capture(border);
     logger.info("Captured previous world border: " + originalBorder);
-    runtime = new BorderRuntime(planner.create(settings, random));
+    runtime =
+        new BorderRuntime(
+            initialCenter == null
+                ? planner.create(settings, random)
+                : planner.create(settings, random, initialCenter));
     prepared = true;
 
     BorderUpdate initial = runtime.snapshot();

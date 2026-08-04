@@ -133,12 +133,12 @@ final class RecoveryPlayerSnapshot {
         player.isFlying());
   }
 
-  void restore(Player player) {
+  void restore(Player player, World fallbackWorld) {
     World world = Bukkit.getWorld(worldName);
-    if (world == null) {
-      throw new IllegalStateException(
-          "Recovery world '" + worldName + "' is not loaded for " + playerName);
-    }
+    Location destination =
+        world == null
+            ? Objects.requireNonNull(fallbackWorld, "fallbackWorld").getSpawnLocation()
+            : new Location(world, x, y, z, yaw, pitch);
     player
         .getInventory()
         .setStorageContents(
@@ -169,7 +169,7 @@ final class RecoveryPlayerSnapshot {
     if (scoreboardManager != null) {
       player.setScoreboard(scoreboardManager.getMainScoreboard());
     }
-    if (!player.teleport(new Location(world, x, y, z, yaw, pitch))) {
+    if (!player.teleport(destination)) {
       throw new IllegalStateException("Recovery teleport failed for " + playerName);
     }
   }
