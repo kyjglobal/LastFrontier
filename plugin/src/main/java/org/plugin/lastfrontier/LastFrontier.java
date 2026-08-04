@@ -231,7 +231,9 @@ public final class LastFrontier extends JavaPlugin {
     getServer().getPluginManager().registerEvents(
         new UiListener(gameManager, uiCoordinator), this);
     getServer().getPluginManager().registerEvents(
-        new BlockDropListener(gameManager, participantRegistry, lootSettings, new Random()), this);
+        new BlockDropListener(
+            this, gameManager, participantRegistry, lootSettings, taskRegistry, new Random()),
+        this);
     getServer().getPluginManager().registerEvents(
         new StartingKitListener(this, startingKitService), this);
   }
