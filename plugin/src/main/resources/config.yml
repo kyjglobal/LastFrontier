@@ -31,5 +31,5 @@ ui:
   action-bar-enabled: true
   scoreboard-enabled: true
   next-border-warning-enabled: true
-  # Current-border danger text flashes once per interval. 40 ticks = 2 seconds.
-  border-danger-warning-interval-ticks: 40
+  # Current-border danger text flashes once per interval. 100 ticks = 5 seconds.
+  border-danger-warning-interval-ticks: 100

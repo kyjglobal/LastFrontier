@@ -11,7 +11,7 @@ public record UiSettings(
     int borderDangerWarningIntervalTicks) {
 
   public static final int DEFAULT_UPDATE_TICKS = 10;
-  public static final int DEFAULT_BORDER_DANGER_WARNING_INTERVAL_TICKS = 40;
+  public static final int DEFAULT_BORDER_DANGER_WARNING_INTERVAL_TICKS = 100;
 
   public UiSettings {
     if (updateTicks < 1 || updateTicks > 100) {
