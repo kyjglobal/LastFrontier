@@ -9,6 +9,7 @@ public record BorderUiState(
     BorderPhase phase,
     long remainingSeconds,
     double remainingProgress,
+    double stageStartSize,
     BorderZone currentZone,
     Optional<BorderZone> nextZone) {
 
@@ -18,6 +19,9 @@ public record BorderUiState(
     }
     if (phase == null || currentZone == null || nextZone == null) {
       throw new IllegalArgumentException("border UI state values must not be null");
+    }
+    if (!Double.isFinite(stageStartSize) || stageStartSize <= 0.0) {
+      throw new IllegalArgumentException("border stage start size must be finite and positive");
     }
     remainingSeconds = Math.max(0L, remainingSeconds);
     remainingProgress = Math.max(0.0, Math.min(1.0, remainingProgress));

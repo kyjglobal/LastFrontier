@@ -8,9 +8,6 @@ import java.util.Set;
 import java.util.logging.Level;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
-import org.bukkit.boss.BarColor;
-import org.bukkit.boss.BarStyle;
-import org.bukkit.boss.BossBar;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitTask;
@@ -20,6 +17,7 @@ import org.bukkit.scoreboard.Objective;
 import org.bukkit.scoreboard.Scoreboard;
 import org.bukkit.scoreboard.Team;
 import org.plugin.lastfrontier.border.BorderCoordinator;
+import org.plugin.lastfrontier.border.BorderPhase;
 import org.plugin.lastfrontier.border.BorderUiState;
 import org.plugin.lastfrontier.game.GameTaskRegistry;
 import org.plugin.lastfrontier.match.MatchCoordinator;
@@ -48,9 +46,9 @@ public final class UiCoordinator {
   private final List<Team> sidebarTeams = new ArrayList<>();
   private Scoreboard scoreboard;
   private Objective sidebarObjective;
-  private BossBar bossBar;
   private UiTicker ticker;
   private MatchOutcome displayedResult;
+  private long uiElapsedTicks;
   private boolean prepared;
 
   public UiCoordinator(
@@ -87,16 +85,6 @@ public final class UiCoordinator {
           cleanupSidebar();
         }
       }
-      if (settings.bossBarEnabled()) {
-        try {
-          bossBar =
-              Bukkit.createBossBar(
-                  ChatColor.BLUE + "자기장 준비 중", BarColor.BLUE, BarStyle.SOLID);
-        } catch (RuntimeException exception) {
-          plugin.getLogger().log(
-              Level.WARNING, "Boss bar creation failed; the game will continue without it.", exception);
-        }
-      }
     } catch (RuntimeException exception) {
       scoreboard = null;
       plugin.getLogger().log(
@@ -110,6 +98,7 @@ public final class UiCoordinator {
       return;
     }
     displayedResult = null;
+    uiElapsedTicks = 0L;
     refreshSafely();
     if (!settings.anyEnabled()) {
       return;
@@ -157,9 +146,6 @@ public final class UiCoordinator {
       return;
     }
     try {
-      if (bossBar != null) {
-        bossBar.addPlayer(player);
-      }
       refreshPlayerSafely(player);
     } catch (RuntimeException exception) {
       logPlayerFailure(player, "join UI", exception);
@@ -167,13 +153,7 @@ public final class UiCoordinator {
   }
 
   public void handleQuit(Player player) {
-    try {
-      if (bossBar != null) {
-        bossBar.removePlayer(player);
-      }
-    } catch (RuntimeException exception) {
-      logPlayerFailure(player, "quit UI", exception);
-    }
+    // Action bars require no server-side viewer registration.
   }
 
   public void resetGame() {
@@ -193,13 +173,6 @@ public final class UiCoordinator {
       }
       try {
         clearPlayerUi(player);
-      } catch (RuntimeException exception) {
-        failure = appendFailure(failure, exception);
-      }
-    }
-    if (bossBar != null) {
-      try {
-        bossBar.removeAll();
       } catch (RuntimeException exception) {
         failure = appendFailure(failure, exception);
       }
@@ -224,11 +197,11 @@ public final class UiCoordinator {
     }
 
     ticker = null;
-    bossBar = null;
     sidebarObjective = null;
     sidebarTeams.clear();
     scoreboard = null;
     displayedResult = null;
+    uiElapsedTicks = 0L;
     prepared = false;
     if (failure != null) {
       throw failure;
@@ -240,8 +213,13 @@ public final class UiCoordinator {
         + (prepared ? "active" : "inactive")
         + ", refresh="
         + settings.updateTicks()
-        + "t, viewers="
-        + (bossBar == null ? 0 : bossBar.getPlayers().size());
+        + "t, actionbar="
+        + settings.actionBarEnabled()
+        + ", sidebar="
+        + settings.scoreboardEnabled()
+        + ", danger-warning="
+        + settings.borderDangerWarningIntervalTicks()
+        + 't';
   }
 
   private void createSidebar() {
@@ -304,8 +282,9 @@ public final class UiCoordinator {
             border,
             outcome,
             matchCoordinator.getEndDelaySeconds(),
+            false,
+            false,
             false);
-    updateBossBar(commonFrame);
     updateSidebar(commonFrame.sidebarLines());
 
     for (Participant participant : participants.all()) {
@@ -314,6 +293,7 @@ public final class UiCoordinator {
         refreshPlayerSafely(player, participant, counts, border, outcome);
       }
     }
+    uiElapsedTicks += settings.updateTicks();
   }
 
   private void refreshPlayerSafely(Player player) {
@@ -334,18 +314,22 @@ public final class UiCoordinator {
       BorderUiState border,
       MatchOutcome outcome) {
     try {
-      if (bossBar != null) {
-        bossBar.addPlayer(player);
-      }
       if (!settings.actionBarEnabled()) {
         return;
       }
       boolean outsideNextBorder =
           settings.nextBorderWarningEnabled()
+              && border.phase() == BorderPhase.WAITING
               && border
                   .nextZone()
                   .map(zone -> !zone.contains(player.getLocation().getX(), player.getLocation().getZ()))
                   .orElse(false);
+      boolean outsideCurrentBorder =
+          !border
+              .currentZone()
+              .contains(player.getLocation().getX(), player.getLocation().getZ());
+      boolean showCurrentBorderWarning =
+          outsideCurrentBorder && shouldShowCurrentBorderWarning();
       UiFrame frame =
           composer.compose(
               participant.getState(),
@@ -354,14 +338,20 @@ public final class UiCoordinator {
               border,
               outcome,
               matchCoordinator.getEndDelaySeconds(),
-              outsideNextBorder);
+              outsideNextBorder,
+              outsideCurrentBorder,
+              showCurrentBorderWarning);
       ChatColor color =
           outcome.isTerminal()
               ? ChatColor.GOLD
               : participant.getState() == ParticipantState.ELIMINATED
                       || participant.getState() == ParticipantState.SPECTATING
                   ? ChatColor.GRAY
-                  : outsideNextBorder ? ChatColor.RED : ChatColor.AQUA;
+                  : showCurrentBorderWarning || outsideNextBorder
+                      ? ChatColor.RED
+                      : border.phase() == BorderPhase.SHRINKING
+                          ? ChatColor.YELLOW
+                          : ChatColor.AQUA;
       player
           .spigot()
           .sendMessage(
@@ -370,21 +360,6 @@ public final class UiCoordinator {
     } catch (RuntimeException exception) {
       logPlayerFailure(player, "action bar", exception);
     }
-  }
-
-  private void updateBossBar(UiFrame frame) {
-    if (bossBar == null) {
-      return;
-    }
-    bossBar.setTitle(frame.bossTitle());
-    bossBar.setProgress(frame.bossProgress());
-    bossBar.setColor(
-        switch (frame.bossTone()) {
-          case WAITING -> BarColor.BLUE;
-          case SHRINKING -> BarColor.RED;
-          case COMPLETE -> BarColor.PURPLE;
-          case RESULT -> BarColor.YELLOW;
-        });
   }
 
   private void updateSidebar(List<String> lines) {
@@ -409,6 +384,10 @@ public final class UiCoordinator {
       }
     }
     return new ParticipantCounts(alivePlayers, aliveTeams.size());
+  }
+
+  private boolean shouldShowCurrentBorderWarning() {
+    return uiElapsedTicks % settings.borderDangerWarningIntervalTicks() < settings.updateTicks();
   }
 
   private void clearPlayerUi(Player player) {

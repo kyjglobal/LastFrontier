@@ -215,6 +215,7 @@ public final class BorderCoordinator {
             update.phase(),
             remainingSeconds,
             remainingProgress,
+            settings.stages().get(stageIndex).size(),
             new BorderZone(update.center(), update.currentSize()),
             nextZone));
   }

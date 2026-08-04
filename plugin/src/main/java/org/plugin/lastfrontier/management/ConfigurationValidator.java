@@ -29,9 +29,9 @@ public final class ConfigurationValidator {
     requireInteger(configuration, "teams.spawn.vertical-clearance");
     requireInteger(configuration, "ui.update-ticks");
     requireBoolean(configuration, "ui.action-bar-enabled");
-    requireBoolean(configuration, "ui.boss-bar-enabled");
     requireBoolean(configuration, "ui.scoreboard-enabled");
     requireBoolean(configuration, "ui.next-border-warning-enabled");
+    requireInteger(configuration, "ui.border-danger-warning-interval-ticks");
   }
 
   private static void requireString(ConfigurationSection configuration, String path) {

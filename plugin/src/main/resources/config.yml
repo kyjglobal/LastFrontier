@@ -26,9 +26,10 @@ teams:
     vertical-clearance: 2
 
 ui:
-  # Refresh interval for action bar, boss bar and sidebar. Range: 1-100 ticks.
+  # Refresh interval for action bar and sidebar. Range: 1-100 ticks.
   update-ticks: 10
   action-bar-enabled: true
-  boss-bar-enabled: true
   scoreboard-enabled: true
   next-border-warning-enabled: true
+  # Current-border danger text flashes once per interval. 40 ticks = 2 seconds.
+  border-danger-warning-interval-ticks: 40
