@@ -29,7 +29,7 @@ class DownedServiceTest {
   }
 
   @Test
-  void reviveCompletesAfterExactlyEightSeconds() {
+  void reviveCompletesAfterExactlyFiveSeconds() {
     DownedService service = service();
     UUID target = UUID.randomUUID();
     UUID reviver = UUID.randomUUID();
@@ -37,13 +37,13 @@ class DownedServiceTest {
     assertTrue(service.startRevive(reviver, target, WORLD_ID, 0, 64, 0));
 
     assertEquals(0.0, service.reviveProgress(target));
-    assertEquals(160, service.reviveRemainingTicks(target));
+    assertEquals(100, service.reviveRemainingTicks(target));
 
-    for (int tick = 0; tick < 79; tick++) {
+    for (int tick = 0; tick < 49; tick++) {
       assertTrue(service.advance().revived().isEmpty());
     }
 
-    assertEquals(0.9875, service.reviveProgress(target));
+    assertEquals(0.98, service.reviveProgress(target));
     assertEquals(2, service.reviveRemainingTicks(target));
 
     DownedTickResult result = service.advance();
@@ -69,6 +69,6 @@ class DownedServiceTest {
   }
 
   private DownedService service() {
-    return new DownedService(new DownedSettings(60, 8, 2.0, 0.30, 2));
+    return new DownedService(new DownedSettings(60, 5, 2.0, 0.30, 2));
   }
 }

@@ -15,7 +15,7 @@ teams:
   count: 2
   # Original teamTP behavior is preserved as a configurable default.
   starting-experience-levels: 180
-  friendly-fire: false
+  friendly-fire: true
   spawn:
     center-x: 0.0
     center-z: 0.0
@@ -50,7 +50,7 @@ downed:
   # A downed participant bleeds out after this many seconds. Range: 1-3600.
   bleedout-seconds: 60
   # Teammates must keep reviving for this many seconds. Range: 1-300.
-  revive-duration-seconds: 8
+  revive-duration-seconds: 5
   # Maximum distance between reviver and downed teammate. Range: 0.5-10.0.
   revive-range-blocks: 2.0
   # Health restored after revival. No post-revive invulnerability is applied. Range: >0.0-1.0.

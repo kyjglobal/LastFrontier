@@ -17,7 +17,7 @@ class DownedSettingsTest {
     DownedSettings settings = DownedSettings.from(configuration);
 
     assertEquals(60, settings.bleedoutSeconds());
-    assertEquals(8, settings.reviveDurationSeconds());
+    assertEquals(5, settings.reviveDurationSeconds());
     assertEquals(2.0, settings.reviveRangeBlocks());
     assertEquals(0.30, settings.reviveHealthRatio());
     assertEquals(2, settings.updateTicks());

@@ -11,7 +11,7 @@ public record DownedSettings(
     int updateTicks) {
 
   public static final int DEFAULT_BLEEDOUT_SECONDS = 60;
-  public static final int DEFAULT_REVIVE_DURATION_SECONDS = 8;
+  public static final int DEFAULT_REVIVE_DURATION_SECONDS = 5;
   public static final double DEFAULT_REVIVE_RANGE_BLOCKS = 2.0;
   public static final double DEFAULT_REVIVE_HEALTH_RATIO = 0.30;
   public static final int DEFAULT_UPDATE_TICKS = 2;

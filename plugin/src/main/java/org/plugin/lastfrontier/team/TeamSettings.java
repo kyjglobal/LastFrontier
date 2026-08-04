@@ -14,6 +14,8 @@ public record TeamSettings(
     int safeSearchRadius,
     int verticalClearance) {
 
+  public static final boolean DEFAULT_FRIENDLY_FIRE = true;
+
   public TeamSettings {
     if (teamCount < 1 || teamCount > 16) {
       throw new IllegalArgumentException("teams.count must be between 1 and 16");
@@ -45,7 +47,7 @@ public record TeamSettings(
     return new TeamSettings(
         configuration.getInt("teams.count", 2),
         configuration.getInt("teams.starting-experience-levels", 180),
-        configuration.getBoolean("teams.friendly-fire", false),
+        configuration.getBoolean("teams.friendly-fire", DEFAULT_FRIENDLY_FIRE),
         configuration.getDouble("teams.spawn.center-x", 0.0),
         configuration.getDouble("teams.spawn.center-z", 0.0),
         configuration.getDouble("teams.spawn.radius", Math.sqrt(2.0 * 750.0 * 750.0)),

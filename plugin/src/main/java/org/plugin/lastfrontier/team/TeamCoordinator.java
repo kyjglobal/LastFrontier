@@ -227,14 +227,21 @@ public final class TeamCoordinator {
 
   public String rosterSummary() {
     if (!prepared) {
-      return "teams=0, participants=0";
+      return "teams=0, participants=0, friendly-fire=" + settings.friendlyFire();
     }
     String sizes =
         scoreboardTeams.entrySet().stream()
             .map(entry -> entry.getKey() + "=" + entry.getValue().getSize())
             .collect(Collectors.joining(", "));
-    return "teams=" + scoreboardTeams.size() + ", participants=" + participants.size()
-        + ", sizes={" + sizes + "}";
+    return "teams="
+        + scoreboardTeams.size()
+        + ", participants="
+        + participants.size()
+        + ", friendly-fire="
+        + settings.friendlyFire()
+        + ", sizes={"
+        + sizes
+        + "}";
   }
 
   private Map<Integer, Location> resolveSpawns(World world, double centerX, double centerZ) {
