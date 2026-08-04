@@ -1,0 +1,129 @@
+package org.plugin.lastfrontier.border;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+import java.io.StringReader;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.junit.jupiter.api.Test;
+
+class BorderSettingsTest {
+
+  @Test
+  void bundledConfigurationPreservesTheSevenOriginalStages() {
+    BorderSettings settings =
+        BorderSettings.from(
+            YamlConfiguration.loadConfiguration(
+                new InputStreamReader(
+                    getClass().getClassLoader().getResourceAsStream("border.yml"),
+                    StandardCharsets.UTF_8)));
+
+    assertEquals(List.of(2500.0, 2000.0, 1500.0, 1000.0, 500.0, 100.0, 10.0),
+        settings.stages().stream().map(BorderStage::size).toList());
+    assertEquals(List.of(500, 500, 420, 180, 100, 50, 0),
+        settings.stages().stream().map(BorderStage::waitSeconds).toList());
+    assertEquals(List.of(143, 143, 143, 143, 114, 26, 0),
+        settings.stages().stream().map(BorderStage::shrinkSeconds).toList());
+  }
+
+  @Test
+  void yamlLoadsAllDocumentedValues() {
+    YamlConfiguration yaml =
+        YamlConfiguration.loadConfiguration(
+            new StringReader(
+                """
+                initial-center:
+                  min-x: -1000
+                  max-x: 1000
+                  min-z: -500
+                  max-z: 500
+                warning-distance: 7
+                warning-time-seconds: 20
+                damage-buffer: 4.5
+                damage-amount: 0.3
+                stages:
+                  - size: 2500
+                    wait-seconds: 500
+                    shrink-seconds: 143
+                  - size: 10
+                    wait-seconds: 0
+                    shrink-seconds: 0
+                """));
+
+    BorderSettings settings = BorderSettings.from(yaml);
+
+    assertEquals(-1000, settings.minCenterX());
+    assertEquals(1000, settings.maxCenterX());
+    assertEquals(7, settings.warningDistance());
+    assertEquals(20, settings.warningTimeSeconds());
+    assertEquals(4.5, settings.damageBuffer());
+    assertEquals(0.3, settings.damageAmount());
+    assertEquals(List.of(new BorderStage(2500, 500, 143), new BorderStage(10, 0, 0)), settings.stages());
+  }
+
+  @Test
+  void invalidCenterAndDamageValuesAreRejected() {
+    List<BorderStage> stages = List.of(new BorderStage(100, 0, 0));
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> new BorderSettings(1, -1, 0, 0, 5, 15, 5, 0.2, stages));
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> new BorderSettings(0, 0, 0, 0, -1, 15, 5, 0.2, stages));
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> new BorderSettings(0, 0, 0, 0, 5, 15, -1, 0.2, stages));
+  }
+
+  @Test
+  void increasingDuplicateAndNonPositiveSizesAreRejected() {
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> settings(List.of(new BorderStage(100, 0, 0), new BorderStage(100, 0, 0))));
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> settings(List.of(new BorderStage(100, 0, 0), new BorderStage(200, 0, 0))));
+    assertThrows(IllegalArgumentException.class, () -> new BorderStage(0, 0, 0));
+  }
+
+  @Test
+  void negativeOrFractionalTimesAreRejected() {
+    assertThrows(IllegalArgumentException.class, () -> new BorderStage(100, -1, 0));
+    YamlConfiguration yaml =
+        YamlConfiguration.loadConfiguration(
+            new StringReader(
+                """
+                initial-center: {min-x: 0, max-x: 0, min-z: 0, max-z: 0}
+                stages:
+                  - size: 100
+                    wait-seconds: -0.5
+                    shrink-seconds: 0
+                """));
+    assertThrows(IllegalArgumentException.class, () -> BorderSettings.from(yaml));
+  }
+
+  @Test
+  void emptyStagesAndWorldLimitOverflowAreRejected() {
+    assertThrows(IllegalArgumentException.class, () -> settings(List.of()));
+    assertThrows(
+        IllegalArgumentException.class,
+        () ->
+            new BorderSettings(
+                29_999_900,
+                29_999_900,
+                0,
+                0,
+                5,
+                15,
+                5,
+                0.2,
+                List.of(new BorderStage(1000, 0, 0))));
+  }
+
+  private BorderSettings settings(List<BorderStage> stages) {
+    return new BorderSettings(0, 0, 0, 0, 5, 15, 5, 0.2, stages);
+  }
+}
