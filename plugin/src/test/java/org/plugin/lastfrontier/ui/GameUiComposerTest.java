@@ -30,8 +30,10 @@ class GameUiComposerTest {
     UiFrame frame = compose(waitingBorder(), false, false, false);
 
     assertEquals(
-        "자기장 크기 : 2500 | 자기장 축소까지 : 487초 남음 | 다음 자기장 중앙 : (-1002, -1396)",
-        frame.actionBar());
+        "자기장 크기: 2500 | 자기장 축소까지: 487초 남음 | 다음 자기장 중앙: (-1002, -1396)",
+        frame.actionBar().plainText());
+    assertEquals(UiTextTone.GRAY, frame.actionBar().segments().get(0).tone());
+    assertEquals(UiTextTone.LIGHT_RED, frame.actionBar().segments().get(1).tone());
     assertTrue(frame.sidebarLines().contains("생존: 7명 / 3팀"));
   }
 
@@ -40,9 +42,12 @@ class GameUiComposerTest {
     UiFrame frame = compose(waitingBorder(), true, false, false);
 
     assertEquals(
-        "자기장 크기 : 2500 | 자기장 축소까지 : 487초 남음 | 다음 자기장 중앙 : (-1002, -1396)"
+        "자기장 크기: 2500 | 자기장 축소까지: 487초 남음 | 다음 자기장 중앙: (-1002, -1396)"
             + " | 현재 다음 자기장 바깥에 있습니다!",
-        frame.actionBar());
+        frame.actionBar().plainText());
+    assertEquals(
+        UiTextTone.DARK_RED,
+        frame.actionBar().segments().get(frame.actionBar().segments().size() - 1).tone());
   }
 
   @Test
@@ -61,12 +66,12 @@ class GameUiComposerTest {
     UiFrame frame = compose(border, false, false, false);
 
     assertEquals(
-        "자기장 크기 : 2500 / 2000 | 자기장 축소 진행률 : 55% | 자기장 중앙 : (1639, -57)",
-        frame.actionBar());
+        "자기장 크기: 2500 / 2000 | 자기장 축소 진행률: 55% | 자기장 중앙: (1639, -57)",
+        frame.actionBar().plainText());
   }
 
   @Test
-  void currentBorderDangerWarningFlashesInsteadOfReplacingEveryRefresh() {
+  void currentBorderDangerWarningUsesSeparateCenterTitleWithoutReplacingActionBar() {
     BorderUiState border =
         new BorderUiState(
             1,
@@ -81,8 +86,12 @@ class GameUiComposerTest {
     UiFrame warning = compose(border, false, true, true);
     UiFrame details = compose(border, false, true, false);
 
-    assertEquals("[!] 자기장 안으로 진입해야 합니다", warning.actionBar());
-    assertTrue(details.actionBar().contains("자기장 축소 진행률 : 55%"));
+    assertEquals(
+        "자기장 크기: 2500 / 2000 | 자기장 축소 진행률: 55% | 자기장 중앙: (1639, -57)",
+        warning.actionBar().plainText());
+    assertEquals("[!] 자기장안으로 진입해야합니다!", warning.centerWarning().orElseThrow());
+    assertTrue(details.actionBar().plainText().contains("자기장 축소 진행률: 55%"));
+    assertTrue(details.centerWarning().isEmpty());
   }
 
   @Test
@@ -99,7 +108,8 @@ class GameUiComposerTest {
             true,
             true);
 
-    assertEquals("관전 중 | 생존 4명 / 2팀", frame.actionBar());
+    assertEquals("관전 중 | 생존 4명 / 2팀", frame.actionBar().plainText());
+    assertTrue(frame.centerWarning().isEmpty());
   }
 
   @Test
@@ -128,8 +138,8 @@ class GameUiComposerTest {
             false,
             false);
 
-    assertEquals("자기장 크기 : 10 | 최종 자기장 | 자기장 중앙 : (10, 20)", finalFrame.actionBar());
-    assertEquals("2팀 승리 | 10초 후 게임 종료", victory.actionBar());
+    assertEquals("자기장 크기: 10 | 최종 자기장 | 자기장 중앙: (10, 20)", finalFrame.actionBar().plainText());
+    assertEquals("2팀 승리 | 10초 후 게임 종료", victory.actionBar().plainText());
   }
 
   private UiFrame compose(
