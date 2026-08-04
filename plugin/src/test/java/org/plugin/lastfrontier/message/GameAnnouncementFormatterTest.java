@@ -38,16 +38,22 @@ class GameAnnouncementFormatterTest {
   }
 
   @Test
-  void formatsCompassUpdateAnnouncement() {
-    String message = GameAnnouncementFormatter.compassUpdated();
+  void formatsCompassUpdateAnnouncementsWithSelectedTarget() {
+    String borderMessage = GameAnnouncementFormatter.compassUpdated("자기장");
+    String supplyMessage = GameAnnouncementFormatter.compassUpdated("보급상자");
 
-    assertEquals("( LastFrontier ) 나침반이 업데이트 되었습니다", ChatColor.stripColor(message));
+    assertEquals(
+        "( LastFrontier ) 나침반이 업데이트 되었습니다 (자기장)",
+        ChatColor.stripColor(borderMessage));
     assertEquals(
         ChatColor.RED
             + "( LastFrontier ) "
             + ChatColor.WHITE
-            + "나침반이 업데이트 되었습니다",
-        message);
+            + "나침반이 업데이트 되었습니다 (자기장)",
+        borderMessage);
+    assertEquals(
+        "( LastFrontier ) 나침반이 업데이트 되었습니다 (보급상자)",
+        ChatColor.stripColor(supplyMessage));
   }
 
   @Test

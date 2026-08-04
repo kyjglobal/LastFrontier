@@ -11,6 +11,8 @@ class CompassMenuOptionTest {
   void mapsFirstTwoMenuSlotsToBorderAndSupply() {
     assertEquals(CompassMenuOption.BORDER, CompassMenuOption.fromRawSlot(0).orElseThrow());
     assertEquals(CompassMenuOption.SUPPLY, CompassMenuOption.fromRawSlot(1).orElseThrow());
+    assertEquals("자기장", CompassMenuOption.BORDER.targetLabel());
+    assertEquals("보급상자", CompassMenuOption.SUPPLY.targetLabel());
   }
 
   @Test
