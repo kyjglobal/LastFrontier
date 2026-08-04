@@ -10,6 +10,8 @@ import org.plugin.lastfrontier.border.BorderCoordinator;
 import org.plugin.lastfrontier.border.BorderPoint;
 import org.plugin.lastfrontier.border.BorderSettings;
 import org.plugin.lastfrontier.command.LastFrontierCommand;
+import org.plugin.lastfrontier.compass.CompassCoordinator;
+import org.plugin.lastfrontier.compass.CompassListener;
 import org.plugin.lastfrontier.game.GameLifecycle;
 import org.plugin.lastfrontier.game.GameManager;
 import org.plugin.lastfrontier.game.GameTaskRegistry;
@@ -45,6 +47,7 @@ public final class LastFrontier extends JavaPlugin {
   private MatchCoordinator matchCoordinator;
   private UiCoordinator uiCoordinator;
   private SupplyCoordinator supplyCoordinator;
+  private CompassCoordinator compassCoordinator;
   private StartingKitService startingKitService;
   private RecoveryCoordinator recoveryCoordinator;
   private DiagnosticService diagnosticService;
@@ -121,6 +124,10 @@ public final class LastFrontier extends JavaPlugin {
             borderCoordinator,
             taskRegistry,
             new Random());
+    compassCoordinator =
+        new CompassCoordinator(
+            this, worldName, borderCoordinator, supplyCoordinator, participantRegistry);
+    borderCoordinator.bindStageChangeListener(compassCoordinator::updateForBorderChange);
     GameLifecycle lifecycle =
         new GameLifecycle() {
           @Override
@@ -131,6 +138,7 @@ public final class LastFrontier extends JavaPlugin {
             BorderPoint initialCenter = borderCoordinator.getInitialCenter();
             teamCoordinator.prepareGame(initialCenter.x(), initialCenter.z());
             supplyCoordinator.prepareGame();
+            compassCoordinator.prepareGame();
             int kitRecipients = startingKitService.giveToInitialParticipants(participantRegistry);
             getLogger().info(
                 "Granted "
@@ -161,6 +169,9 @@ public final class LastFrontier extends JavaPlugin {
             getLogger().info("Game state changed to RESETTING.");
             RuntimeException failure = null;
             failure = runCleanupStep("LF-RESET-UI", "game UI", uiCoordinator::resetGame, failure);
+            failure =
+                runCleanupStep(
+                    "LF-RESET-COMPASS", "compass runtime", compassCoordinator::resetGame, failure);
             failure =
                 runCleanupStep(
                     "LF-RESET-SUPPLY", "supply runtime", supplyCoordinator::resetGame, failure);
@@ -200,6 +211,7 @@ public final class LastFrontier extends JavaPlugin {
             matchCoordinator,
             uiCoordinator,
             supplyCoordinator,
+            compassCoordinator,
             recoveryCoordinator);
 
     PluginCommand command = getCommand("lf");
@@ -230,6 +242,8 @@ public final class LastFrontier extends JavaPlugin {
         new MatchListener(gameManager, matchCoordinator), this);
     getServer().getPluginManager().registerEvents(
         new UiListener(gameManager, uiCoordinator), this);
+    getServer().getPluginManager().registerEvents(
+        new CompassListener(gameManager, participantRegistry, compassCoordinator), this);
     getServer().getPluginManager().registerEvents(
         new BlockDropListener(
             this, gameManager, participantRegistry, lootSettings, taskRegistry, new Random()),

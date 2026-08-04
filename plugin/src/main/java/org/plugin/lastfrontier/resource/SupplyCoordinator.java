@@ -188,6 +188,23 @@ public final class SupplyCoordinator {
         + loot;
   }
 
+  public List<Location> activeSupplyLocations() {
+    if (!prepared || world == null) {
+      return List.of();
+    }
+    return createdSupplies.stream()
+        .filter(
+            location -> {
+              Block block = location.getBlock();
+              return block.getState() instanceof Chest chest
+                  && chest
+                      .getPersistentDataContainer()
+                      .has(supplyMarker, PersistentDataType.BYTE);
+            })
+        .map(Location::clone)
+        .toList();
+  }
+
   private Optional<Location> resolveSurface(BorderPoint point) {
     int x = (int) Math.floor(point.x());
     int z = (int) Math.floor(point.z());

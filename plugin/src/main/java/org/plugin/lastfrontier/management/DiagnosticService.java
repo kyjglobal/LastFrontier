@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Objects;
 import org.bukkit.Bukkit;
 import org.plugin.lastfrontier.border.BorderCoordinator;
+import org.plugin.lastfrontier.compass.CompassCoordinator;
 import org.plugin.lastfrontier.game.GameManager;
 import org.plugin.lastfrontier.match.MatchCoordinator;
 import org.plugin.lastfrontier.participant.ParticipantRegistry;
@@ -23,6 +24,7 @@ public final class DiagnosticService {
   private final MatchCoordinator match;
   private final UiCoordinator ui;
   private final SupplyCoordinator supply;
+  private final CompassCoordinator compass;
   private final RecoveryCoordinator recovery;
 
   public DiagnosticService(
@@ -35,6 +37,7 @@ public final class DiagnosticService {
       MatchCoordinator match,
       UiCoordinator ui,
       SupplyCoordinator supply,
+      CompassCoordinator compass,
       RecoveryCoordinator recovery) {
     this.gameManager = Objects.requireNonNull(gameManager, "gameManager");
     this.settings = Objects.requireNonNull(settings, "settings");
@@ -45,6 +48,7 @@ public final class DiagnosticService {
     this.match = Objects.requireNonNull(match, "match");
     this.ui = Objects.requireNonNull(ui, "ui");
     this.supply = Objects.requireNonNull(supply, "supply");
+    this.compass = Objects.requireNonNull(compass, "compass");
     this.recovery = Objects.requireNonNull(recovery, "recovery");
   }
 
@@ -73,6 +77,7 @@ public final class DiagnosticService {
         match.statusSummary(),
         ui.statusSummary(),
         supply.statusSummary(),
+        compass.statusSummary(),
         recovery.statusSummary());
   }
 }

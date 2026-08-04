@@ -29,6 +29,7 @@ public final class BorderCoordinator {
   private WorldBorderSnapshot originalBorder;
   private BorderRuntime runtime;
   private BorderTicker ticker;
+  private Runnable stageChangeListener = () -> {};
   private boolean prepared;
 
   public BorderCoordinator(
@@ -102,6 +103,7 @@ public final class BorderCoordinator {
     border.setCenter(update.center().x(), update.center().z());
     border.setSize(update.currentSize());
     logger.info("World border was forced to the next stage. " + statusSummary());
+    notifyStageChanged();
     if (update.isComplete() && ticker != null) {
       ticker.cancel();
     }
@@ -221,6 +223,10 @@ public final class BorderCoordinator {
             nextZone));
   }
 
+  public void bindStageChangeListener(Runnable listener) {
+    stageChangeListener = Objects.requireNonNull(listener, "listener");
+  }
+
   private boolean tickBorder() {
     BorderUpdate update = runtime.tick();
     WorldBorder border = world.getWorldBorder();
@@ -244,11 +250,20 @@ public final class BorderCoordinator {
     if (update.stageChanged()) {
       border.setSize(update.currentSize());
       logger.info("World border entered stage " + update.stageNumber() + ". " + statusSummary());
+      notifyStageChanged();
     }
     if (update.isComplete()) {
       logger.info("World border reached its final stage. Automatic progression stopped.");
     }
     return update.isComplete();
+  }
+
+  private void notifyStageChanged() {
+    try {
+      stageChangeListener.run();
+    } catch (RuntimeException exception) {
+      logger.log(Level.WARNING, "Border stage listener failed; border progression continues.", exception);
+    }
   }
 
   private void requirePrepared() {
