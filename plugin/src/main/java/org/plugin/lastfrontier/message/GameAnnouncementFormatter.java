@@ -25,8 +25,12 @@ public final class GameAnnouncementFormatter {
     return PREFIX + ChatColor.WHITE + "자기장이 줄어듭니다!";
   }
 
-  public static String compassUpdated() {
-    return PREFIX + ChatColor.WHITE + "나침반이 업데이트 되었습니다";
+  public static String compassUpdated(String targetLabel) {
+    return PREFIX
+        + ChatColor.WHITE
+        + "나침반이 업데이트 되었습니다 ("
+        + targetLabel
+        + ')';
   }
 
   public static String compassSupplyUnavailable() {

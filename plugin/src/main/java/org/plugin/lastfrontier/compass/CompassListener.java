@@ -5,12 +5,10 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
-import org.bukkit.event.block.Action;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
-import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.plugin.lastfrontier.game.GameManager;
 import org.plugin.lastfrontier.game.GameState;
@@ -43,25 +41,16 @@ public final class CompassListener implements Listener {
     }
   }
 
-  @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+  @EventHandler(priority = EventPriority.HIGHEST)
   public void onCompassUse(PlayerInteractEvent event) {
-    if (event.getHand() != EquipmentSlot.HAND
-        || (event.getAction() != Action.RIGHT_CLICK_AIR
-            && event.getAction() != Action.RIGHT_CLICK_BLOCK)) {
-      return;
-    }
-    ItemStack item = event.getItem();
-    if (item == null || item.getType() != Material.COMPASS) {
-      return;
-    }
     Player player = event.getPlayer();
-    ParticipantState state =
-        participants
-            .find(player.getUniqueId())
-            .map(participant -> participant.getState())
-            .orElse(null);
-    if (gameManager.getState() != GameState.RUNNING
-        || (state != ParticipantState.ALIVE && state != ParticipantState.DOWNED)) {
+    ItemStack item = event.getItem();
+    Material itemType =
+        item == null ? player.getInventory().getItemInMainHand().getType() : item.getType();
+    if (!CompassInteractionPolicy.opensMenu(event.getHand(), event.getAction(), itemType)) {
+      return;
+    }
+    if (!canSelectTarget(player)) {
       return;
     }
     event.setCancelled(true);
@@ -102,7 +91,7 @@ public final class CompassListener implements Listener {
     }
     if (updated) {
       player.closeInventory();
-      player.sendMessage(GameAnnouncementFormatter.compassUpdated());
+      player.sendMessage(GameAnnouncementFormatter.compassUpdated(option.targetLabel()));
     }
   }
 
