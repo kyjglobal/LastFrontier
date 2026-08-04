@@ -11,18 +11,22 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabCompleter;
 import org.plugin.lastfrontier.LastFrontier;
 import org.plugin.lastfrontier.game.GameManager;
+import org.plugin.lastfrontier.team.TeamCoordinator;
 
-/** Handles the minimal administrator commands for the game working skeleton. */
+/** Handles administrator commands for the current battle royale game. */
 public final class LastFrontierCommand implements CommandExecutor, TabCompleter {
 
   private static final List<String> SUBCOMMANDS = List.of("start", "stop", "status");
 
   private final LastFrontier plugin;
   private final GameManager gameManager;
+  private final TeamCoordinator teamCoordinator;
 
-  public LastFrontierCommand(LastFrontier plugin, GameManager gameManager) {
+  public LastFrontierCommand(
+      LastFrontier plugin, GameManager gameManager, TeamCoordinator teamCoordinator) {
     this.plugin = plugin;
     this.gameManager = gameManager;
+    this.teamCoordinator = teamCoordinator;
   }
 
   @Override
@@ -44,9 +48,10 @@ public final class LastFrontierCommand implements CommandExecutor, TabCompleter 
         }
       };
     } catch (RuntimeException exception) {
-      plugin.getLogger().log(Level.SEVERE, "Failed to execute /" + label + ' ' + arguments[0], exception);
+      plugin.getLogger().log(
+          Level.SEVERE, "Failed to execute /" + label + ' ' + arguments[0], exception);
       sender.sendMessage(
-          ChatColor.RED + "명령 처리 중 오류가 발생했습니다. 게임 상태는 안전하게 정리되었습니다.");
+          ChatColor.RED + "명령 처리 중 오류가 발생했습니다. 게임 상태는 안전하게 정리했습니다.");
       return true;
     }
   }
@@ -75,17 +80,25 @@ public final class LastFrontierCommand implements CommandExecutor, TabCompleter 
       return true;
     }
 
-    sender.sendMessage(ChatColor.GREEN + "게임을 시작했습니다. 현재 상태: " + gameManager.getState());
+    sender.sendMessage(
+        ChatColor.GREEN
+            + "게임을 시작했습니다. 현재 상태: "
+            + gameManager.getState()
+            + ChatColor.GRAY
+            + " | "
+            + teamCoordinator.rosterSummary());
     return true;
   }
 
   private boolean stopGame(CommandSender sender) {
     if (!gameManager.stopGame()) {
-      sender.sendMessage(ChatColor.YELLOW + "종료할 게임이 없습니다. 현재 상태: " + gameManager.getState());
+      sender.sendMessage(
+          ChatColor.YELLOW + "종료할 게임이 없습니다. 현재 상태: " + gameManager.getState());
       return true;
     }
 
-    sender.sendMessage(ChatColor.GREEN + "게임을 안전하게 종료했습니다. 현재 상태: " + gameManager.getState());
+    sender.sendMessage(
+        ChatColor.GREEN + "게임을 안전하게 종료했습니다. 현재 상태: " + gameManager.getState());
     return true;
   }
 
@@ -96,7 +109,9 @@ public final class LastFrontierCommand implements CommandExecutor, TabCompleter 
             + gameManager.getState()
             + ChatColor.GRAY
             + " | 등록 작업: "
-            + gameManager.getRegisteredTaskCount());
+            + gameManager.getRegisteredTaskCount()
+            + " | "
+            + teamCoordinator.rosterSummary());
     return true;
   }
 
