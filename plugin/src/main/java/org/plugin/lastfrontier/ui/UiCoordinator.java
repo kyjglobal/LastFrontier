@@ -5,6 +5,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.UUID;
 import java.util.logging.Level;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
@@ -34,6 +35,9 @@ import net.md_5.bungee.api.chat.TextComponent;
 public final class UiCoordinator {
 
   private static final int SIDEBAR_LINE_COUNT = 6;
+  private static final int DANGER_TITLE_FADE_IN_TICKS = 0;
+  private static final int DANGER_TITLE_STAY_TICKS = 20;
+  private static final int DANGER_TITLE_FADE_OUT_TICKS = 5;
 
   private final JavaPlugin plugin;
   private final BorderCoordinator borderCoordinator;
@@ -44,6 +48,7 @@ public final class UiCoordinator {
   private final UiSettings settings;
   private final GameUiComposer composer = new GameUiComposer();
   private final List<Team> sidebarTeams = new ArrayList<>();
+  private final Set<UUID> dangerTitleViewers = new HashSet<>();
   private Scoreboard scoreboard;
   private Objective sidebarObjective;
   private UiTicker ticker;
@@ -153,7 +158,7 @@ public final class UiCoordinator {
   }
 
   public void handleQuit(Player player) {
-    // Action bars require no server-side viewer registration.
+    dangerTitleViewers.remove(player.getUniqueId());
   }
 
   public void resetGame() {
@@ -202,6 +207,7 @@ public final class UiCoordinator {
     scoreboard = null;
     displayedResult = null;
     uiElapsedTicks = 0L;
+    dangerTitleViewers.clear();
     prepared = false;
     if (failure != null) {
       throw failure;
@@ -341,25 +347,59 @@ public final class UiCoordinator {
               outsideNextBorder,
               outsideCurrentBorder,
               showCurrentBorderWarning);
-      ChatColor color =
-          outcome.isTerminal()
-              ? ChatColor.GOLD
-              : participant.getState() == ParticipantState.ELIMINATED
-                      || participant.getState() == ParticipantState.SPECTATING
-                  ? ChatColor.GRAY
-                  : showCurrentBorderWarning || outsideNextBorder
-                      ? ChatColor.RED
-                      : border.phase() == BorderPhase.SHRINKING
-                          ? ChatColor.YELLOW
-                          : ChatColor.AQUA;
       player
           .spigot()
           .sendMessage(
               ChatMessageType.ACTION_BAR,
-              TextComponent.fromLegacyText(color + frame.actionBar()));
+              TextComponent.fromLegacyText(toLegacyText(frame.actionBar())));
+      updateCenterWarning(player, participant.getState(), outcome, outsideCurrentBorder, frame);
     } catch (RuntimeException exception) {
       logPlayerFailure(player, "action bar", exception);
     }
+  }
+
+  private void updateCenterWarning(
+      Player player,
+      ParticipantState participantState,
+      MatchOutcome outcome,
+      boolean outsideCurrentBorder,
+      UiFrame frame) {
+    if (frame.centerWarning().isPresent()) {
+      player.sendTitle(
+          ChatColor.DARK_RED + frame.centerWarning().orElseThrow(),
+          "",
+          DANGER_TITLE_FADE_IN_TICKS,
+          DANGER_TITLE_STAY_TICKS,
+          DANGER_TITLE_FADE_OUT_TICKS);
+      dangerTitleViewers.add(player.getUniqueId());
+      return;
+    }
+    boolean canReceiveDangerWarning =
+        participantState != ParticipantState.ELIMINATED
+            && participantState != ParticipantState.SPECTATING
+            && !outcome.isTerminal();
+    if ((!outsideCurrentBorder || !canReceiveDangerWarning)
+        && dangerTitleViewers.remove(player.getUniqueId())) {
+      player.resetTitle();
+    }
+  }
+
+  private String toLegacyText(UiMessage message) {
+    StringBuilder result = new StringBuilder();
+    for (UiTextSegment segment : message.segments()) {
+      result.append(chatColor(segment.tone())).append(segment.text());
+    }
+    return result.toString();
+  }
+
+  private ChatColor chatColor(UiTextTone tone) {
+    return switch (tone) {
+      case GRAY -> ChatColor.GRAY;
+      case WHITE -> ChatColor.WHITE;
+      case LIGHT_RED -> ChatColor.RED;
+      case DARK_RED -> ChatColor.DARK_RED;
+      case GOLD -> ChatColor.GOLD;
+    };
   }
 
   private void updateSidebar(List<String> lines) {
@@ -395,6 +435,7 @@ public final class UiCoordinator {
         .spigot()
         .sendMessage(ChatMessageType.ACTION_BAR, new TextComponent(""));
     player.resetTitle();
+    dangerTitleViewers.remove(player.getUniqueId());
   }
 
   private void logPlayerFailure(Player player, String layer, RuntimeException exception) {

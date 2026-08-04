@@ -108,14 +108,7 @@ public final class SupplyCoordinator {
         lastLocation = location.clone();
         lastRolls = rolls;
         Bukkit.broadcastMessage(
-            ChatColor.GOLD
-                + "[LastFrontier] 보급이 생성되었습니다: ("
-                + location.getBlockX()
-                + ", "
-                + location.getBlockY()
-                + ", "
-                + location.getBlockZ()
-                + ")");
+            formatAnnouncement(location.getBlockX(), location.getBlockZ()));
         return Optional.of(location.clone());
       }
     }
@@ -190,6 +183,19 @@ public final class SupplyCoordinator {
         + last
         + ", loot="
         + loot;
+  }
+
+  static String formatAnnouncement(int x, int z) {
+    return ChatColor.RED
+        + "|< 배틀로얄 >| "
+        + ChatColor.WHITE
+        + "< "
+        + x
+        + ", "
+        + z
+        + " >"
+        + ChatColor.GRAY
+        + " 에 보급이 소환되었습니다!";
   }
 
   private Optional<Location> resolveSurface(BorderPoint point) {

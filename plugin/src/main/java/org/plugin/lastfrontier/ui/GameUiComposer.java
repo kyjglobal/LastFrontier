@@ -2,6 +2,7 @@ package org.plugin.lastfrontier.ui;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import org.plugin.lastfrontier.border.BorderPhase;
 import org.plugin.lastfrontier.border.BorderUiState;
 import org.plugin.lastfrontier.border.BorderZone;
@@ -28,18 +29,23 @@ public final class GameUiComposer {
 
     String phaseName = phaseName(border.phase());
     String time = formatDuration(border.remainingSeconds());
-    String actionBar;
+    UiMessage actionBar;
+    Optional<String> centerWarning = Optional.empty();
     if (viewerState == ParticipantState.ELIMINATED
         || viewerState == ParticipantState.SPECTATING) {
-      actionBar = "관전 중 | 생존 " + alivePlayers + "명 / " + aliveTeams + "팀";
-    } else if (outsideCurrentBorder && showCurrentBorderWarning) {
-      actionBar = "[!] 자기장 안으로 진입해야 합니다";
+      actionBar =
+          UiMessage.of(
+              gray("관전 중 | 생존 " + alivePlayers + "명 / " + aliveTeams + "팀"));
     } else {
       actionBar = borderActionBar(border, outsideNextBorder);
+      if (outsideCurrentBorder && showCurrentBorderWarning) {
+        centerWarning = Optional.of("[!] 자기장안으로 진입해야합니다!");
+      }
     }
 
     return new UiFrame(
         actionBar,
+        centerWarning,
         sidebar(alivePlayers, aliveTeams, border, phaseName, time, null));
   }
 
@@ -58,9 +64,11 @@ public final class GameUiComposer {
         outcome.type() == MatchOutcomeType.VICTORY
             ? outcome.winningTeamId() + "팀 승리"
             : "무승부";
-    String actionBar = result + " | " + Math.max(0, endDelaySeconds) + "초 후 게임 종료";
+    UiMessage actionBar =
+        UiMessage.of(gold(result + " | " + Math.max(0, endDelaySeconds) + "초 후 게임 종료"));
     return new UiFrame(
         actionBar,
+        Optional.empty(),
         sidebar(
             alivePlayers,
             aliveTeams,
@@ -70,7 +78,7 @@ public final class GameUiComposer {
             result));
   }
 
-  private String borderActionBar(BorderUiState border, boolean outsideNextBorder) {
+  private UiMessage borderActionBar(BorderUiState border, boolean outsideNextBorder) {
     long currentSize = Math.round(border.currentZone().size());
     long centerX = Math.round(border.currentZone().center().x());
     long centerZ = Math.round(border.currentZone().center().z());
@@ -80,39 +88,67 @@ public final class GameUiComposer {
           border.nextZone().map(zone -> Math.round(zone.size())).orElse(currentSize);
       int progress =
           (int) Math.round(Math.max(0.0, Math.min(1.0, 1.0 - border.remainingProgress())) * 100.0);
-      return "자기장 크기 : "
-          + startSize
-          + " / "
-          + targetSize
-          + " | 자기장 축소 진행률 : "
-          + progress
-          + "% | 자기장 중앙 : ("
-          + centerX
-          + ", "
-          + centerZ
-          + ")";
+      return UiMessage.of(
+          gray("자기장 크기: "),
+          lightRed(startSize + " / " + targetSize),
+          white(" | "),
+          gray("자기장 축소 진행률: "),
+          lightRed(progress + "%"),
+          white(" | "),
+          gray("자기장 중앙: "),
+          lightRed("(" + centerX + ", " + centerZ + ")"));
     }
     if (border.phase() == BorderPhase.COMPLETE || border.nextZone().isEmpty()) {
-      return "자기장 크기 : "
-          + currentSize
-          + " | 최종 자기장 | 자기장 중앙 : ("
-          + centerX
-          + ", "
-          + centerZ
-          + ")";
+      return UiMessage.of(
+          gray("자기장 크기: "),
+          lightRed(Long.toString(currentSize)),
+          white(" | "),
+          gray("최종 자기장"),
+          white(" | "),
+          gray("자기장 중앙: "),
+          lightRed("(" + centerX + ", " + centerZ + ")"));
     }
     BorderZone next = border.nextZone().orElseThrow();
-    String result =
-        "자기장 크기 : "
-            + currentSize
-            + " | 자기장 축소까지 : "
-            + border.remainingSeconds()
-            + "초 남음 | 다음 자기장 중앙 : ("
-            + Math.round(next.center().x())
-            + ", "
-            + Math.round(next.center().z())
-            + ")";
-    return outsideNextBorder ? result + " | 현재 다음 자기장 바깥에 있습니다!" : result;
+    List<UiTextSegment> segments = new ArrayList<>();
+    segments.add(gray("자기장 크기: "));
+    segments.add(lightRed(Long.toString(currentSize)));
+    segments.add(white(" | "));
+    segments.add(gray("자기장 축소까지: "));
+    segments.add(lightRed(border.remainingSeconds() + "초 남음"));
+    segments.add(white(" | "));
+    segments.add(gray("다음 자기장 중앙: "));
+    segments.add(
+        lightRed(
+            "("
+                + Math.round(next.center().x())
+                + ", "
+                + Math.round(next.center().z())
+                + ")"));
+    if (outsideNextBorder) {
+      segments.add(white(" | "));
+      segments.add(darkRed("현재 다음 자기장 바깥에 있습니다!"));
+    }
+    return new UiMessage(segments);
+  }
+
+  private static UiTextSegment gray(String text) {
+    return new UiTextSegment(text, UiTextTone.GRAY);
+  }
+
+  private static UiTextSegment lightRed(String text) {
+    return new UiTextSegment(text, UiTextTone.LIGHT_RED);
+  }
+
+  private static UiTextSegment white(String text) {
+    return new UiTextSegment(text, UiTextTone.WHITE);
+  }
+
+  private static UiTextSegment darkRed(String text) {
+    return new UiTextSegment(text, UiTextTone.DARK_RED);
+  }
+
+  private static UiTextSegment gold(String text) {
+    return new UiTextSegment(text, UiTextTone.GOLD);
   }
 
   private List<String> sidebar(
