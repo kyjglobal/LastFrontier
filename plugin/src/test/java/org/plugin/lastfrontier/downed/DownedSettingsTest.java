@@ -17,6 +17,12 @@ class DownedSettingsTest {
     DownedSettings settings = DownedSettings.from(configuration);
 
     assertEquals(60, settings.bleedoutSeconds());
+    assertEquals(10, settings.bleedoutStackPenaltySeconds());
+    assertEquals(10, settings.minimumBleedoutSeconds());
+    assertEquals(60, settings.bleedoutSecondsForStack(1));
+    assertEquals(50, settings.bleedoutSecondsForStack(2));
+    assertEquals(10, settings.bleedoutSecondsForStack(6));
+    assertEquals(10, settings.bleedoutSecondsForStack(100));
     assertEquals(5, settings.reviveDurationSeconds());
     assertEquals(2.0, settings.reviveRangeBlocks());
     assertEquals(0.30, settings.reviveHealthRatio());
@@ -27,14 +33,25 @@ class DownedSettingsTest {
   @Test
   void rejectsUnsafeValues() {
     assertThrows(
-        IllegalArgumentException.class, () -> new DownedSettings(0, 8, 2.0, 0.30, 0.20, 2));
+        IllegalArgumentException.class,
+        () -> new DownedSettings(0, 10, 10, 8, 2.0, 0.30, 0.20, 2));
     assertThrows(
-        IllegalArgumentException.class, () -> new DownedSettings(60, 0, 2.0, 0.30, 0.20, 2));
+        IllegalArgumentException.class,
+        () -> new DownedSettings(60, -1, 10, 8, 2.0, 0.30, 0.20, 2));
     assertThrows(
-        IllegalArgumentException.class, () -> new DownedSettings(60, 8, 0.25, 0.30, 0.20, 2));
+        IllegalArgumentException.class,
+        () -> new DownedSettings(60, 10, 61, 8, 2.0, 0.30, 0.20, 2));
     assertThrows(
-        IllegalArgumentException.class, () -> new DownedSettings(60, 8, 2.0, 0.0, 0.20, 2));
+        IllegalArgumentException.class,
+        () -> new DownedSettings(60, 10, 10, 0, 2.0, 0.30, 0.20, 2));
     assertThrows(
-        IllegalArgumentException.class, () -> new DownedSettings(60, 8, 2.0, 0.30, 0.0, 2));
+        IllegalArgumentException.class,
+        () -> new DownedSettings(60, 10, 10, 8, 0.25, 0.30, 0.20, 2));
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> new DownedSettings(60, 10, 10, 8, 2.0, 0.0, 0.20, 2));
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> new DownedSettings(60, 10, 10, 8, 2.0, 0.30, 0.0, 2));
   }
 }

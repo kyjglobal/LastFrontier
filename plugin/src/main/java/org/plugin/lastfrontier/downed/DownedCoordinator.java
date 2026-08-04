@@ -44,6 +44,7 @@ public final class DownedCoordinator implements ActionBarOverrideProvider {
   private final GameTaskRegistry taskRegistry;
   private final DownedService service;
   private final DownedPlayerStateController playerStateController;
+  private final TaCZDownedActionController taczActionController;
   private final DownedUiComposer uiComposer = new DownedUiComposer();
   private final Map<UUID, BossBar> reviveBossBars = new LinkedHashMap<>();
   private final Set<UUID> unavailableReviveBossBars = new HashSet<>();
@@ -68,6 +69,8 @@ public final class DownedCoordinator implements ActionBarOverrideProvider {
     this.playerStateController =
         new DownedPlayerStateController(
             plugin, settings, Objects.requireNonNull(poseController, "poseController"));
+    this.taczActionController =
+        TaCZDownedActionController.create(plugin, service::isDowned);
   }
 
   public void prepareGame() {
@@ -115,6 +118,7 @@ public final class DownedCoordinator implements ActionBarOverrideProvider {
   }
 
   public void shutdown() {
+    taczActionController.shutdown();
     playerStateController.shutdown();
   }
 
@@ -241,12 +245,19 @@ public final class DownedCoordinator implements ActionBarOverrideProvider {
         + service.reviveSessions().size()
         + ", bleedout="
         + settings.bleedoutSeconds()
-        + "s, revive="
+        + "->"
+        + settings.minimumBleedoutSeconds()
+        + "s(-"
+        + settings.bleedoutStackPenaltySeconds()
+        + "/stack)"
+        + ", revive="
         + settings.reviveDurationSeconds()
         + "s, movement="
         + Math.round(settings.movementSpeedMultiplier() * 100.0)
         + "%, pose="
-        + playerStateController.poseImplementationName();
+        + playerStateController.poseImplementationName()
+        + ", actions="
+        + taczActionController.implementationName();
   }
 
   private boolean putDown(Player target, UUID attackerId, boolean applyPlayerState) {
@@ -347,6 +358,7 @@ public final class DownedCoordinator implements ActionBarOverrideProvider {
     for (DownedRecord record : service.records()) {
       Player player = Bukkit.getPlayer(record.targetId());
       if (player != null && player.isOnline() && !player.isDead()) {
+        taczActionController.refresh(player);
         playerStateController.refresh(player);
       }
     }
@@ -439,6 +451,7 @@ public final class DownedCoordinator implements ActionBarOverrideProvider {
       double maximum = maximumHealth == null ? 20.0 : maximumHealth.getValue();
       player.setHealth(maximum);
     }
+    taczActionController.apply(player);
     playerStateController.apply(player);
   }
 

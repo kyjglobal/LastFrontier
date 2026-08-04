@@ -15,6 +15,7 @@ public final class DownedService {
   private final DownedSettings settings;
   private final Map<UUID, DownedRecord> downed = new LinkedHashMap<>();
   private final Map<UUID, ReviveSession> revivesByTarget = new LinkedHashMap<>();
+  private final Map<UUID, Integer> downedStacks = new LinkedHashMap<>();
 
   public DownedService(DownedSettings settings) {
     this.settings = Objects.requireNonNull(settings, "settings");
@@ -25,7 +26,9 @@ public final class DownedService {
     if (downed.containsKey(targetId)) {
       return false;
     }
-    downed.put(targetId, new DownedRecord(targetId, attackerId, settings.bleedoutTicks()));
+    int stack = downedStacks.merge(targetId, 1, Integer::sum);
+    downed.put(
+        targetId, new DownedRecord(targetId, attackerId, settings.bleedoutTicksForStack(stack)));
     return true;
   }
 
@@ -113,7 +116,16 @@ public final class DownedService {
     if (record == null) {
       return 0.0;
     }
-    return record.remainingTicks() / (double) settings.bleedoutTicks();
+    return record.remainingTicks() / (double) record.maximumTicks();
+  }
+
+  public int downedStack(UUID targetId) {
+    return downedStacks.getOrDefault(targetId, 0);
+  }
+
+  public int maximumBleedoutSeconds(UUID targetId) {
+    DownedRecord record = downed.get(targetId);
+    return record == null ? 0 : record.maximumTicks() / 20;
   }
 
   public double reviveProgress(UUID playerId) {
@@ -168,5 +180,6 @@ public final class DownedService {
   public void clear() {
     downed.clear();
     revivesByTarget.clear();
+    downedStacks.clear();
   }
 }

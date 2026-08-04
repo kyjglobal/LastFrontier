@@ -10,19 +10,27 @@ import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityPickupItemEvent;
 import org.bukkit.event.entity.EntityRegainHealthEvent;
+import org.bukkit.event.entity.EntityShootBowEvent;
+import org.bukkit.event.entity.ProjectileLaunchEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.inventory.InventoryOpenEvent;
+import org.bukkit.event.player.PlayerAnimationEvent;
+import org.bukkit.event.player.PlayerArmorStandManipulateEvent;
 import org.bukkit.event.player.PlayerDropItemEvent;
+import org.bukkit.event.player.PlayerFishEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerItemConsumeEvent;
+import org.bukkit.event.player.PlayerItemHeldEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerShearEntityEvent;
 import org.bukkit.event.player.PlayerSwapHandItemsEvent;
 import org.bukkit.event.player.PlayerToggleSprintEvent;
 import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.projectiles.ProjectileSource;
 import org.plugin.lastfrontier.combat.CombatCoordinator;
 import org.plugin.lastfrontier.game.GameManager;
 import org.plugin.lastfrontier.game.GameState;
@@ -130,6 +138,58 @@ public final class DownedListener implements Listener {
   @EventHandler(priority = EventPriority.HIGHEST)
   public void onInteract(PlayerInteractEvent event) {
     if (downedCoordinator.isDowned(event.getPlayer().getUniqueId())) {
+      event.setCancelled(true);
+    }
+  }
+
+  @EventHandler(priority = EventPriority.HIGHEST)
+  public void onAnimation(PlayerAnimationEvent event) {
+    if (downedCoordinator.isDowned(event.getPlayer().getUniqueId())) {
+      event.setCancelled(true);
+    }
+  }
+
+  @EventHandler(priority = EventPriority.HIGHEST)
+  public void onHeldItemChange(PlayerItemHeldEvent event) {
+    if (downedCoordinator.isDowned(event.getPlayer().getUniqueId())) {
+      event.setCancelled(true);
+    }
+  }
+
+  @EventHandler(priority = EventPriority.HIGHEST)
+  public void onArmorStandManipulate(PlayerArmorStandManipulateEvent event) {
+    if (downedCoordinator.isDowned(event.getPlayer().getUniqueId())) {
+      event.setCancelled(true);
+    }
+  }
+
+  @EventHandler(priority = EventPriority.HIGHEST)
+  public void onFish(PlayerFishEvent event) {
+    if (downedCoordinator.isDowned(event.getPlayer().getUniqueId())) {
+      event.setCancelled(true);
+    }
+  }
+
+  @EventHandler(priority = EventPriority.HIGHEST)
+  public void onShear(PlayerShearEntityEvent event) {
+    if (downedCoordinator.isDowned(event.getPlayer().getUniqueId())) {
+      event.setCancelled(true);
+    }
+  }
+
+  @EventHandler(priority = EventPriority.HIGHEST)
+  public void onShootBow(EntityShootBowEvent event) {
+    if (event.getEntity() instanceof Player player
+        && downedCoordinator.isDowned(player.getUniqueId())) {
+      event.setCancelled(true);
+    }
+  }
+
+  @EventHandler(priority = EventPriority.HIGHEST)
+  public void onProjectileLaunch(ProjectileLaunchEvent event) {
+    ProjectileSource source = event.getEntity().getShooter();
+    if (source instanceof Player player
+        && downedCoordinator.isDowned(player.getUniqueId())) {
       event.setCancelled(true);
     }
   }

@@ -125,6 +125,49 @@ class DownedServiceTest {
   }
 
   @Test
+  void eachAdditionalDownShortensBleedoutByTenSecondsToTenSecondMinimum() {
+    DownedService service = service();
+    UUID target = UUID.randomUUID();
+    int[] expectedSeconds = {60, 50, 40, 30, 20, 10, 10};
+
+    for (int index = 0; index < expectedSeconds.length; index++) {
+      assertTrue(service.putDown(target, null));
+      assertEquals(index + 1, service.downedStack(target));
+      assertEquals(expectedSeconds[index], service.maximumBleedoutSeconds(target));
+      assertEquals(expectedSeconds[index], service.remainingSeconds(target));
+      service.removeDowned(target);
+    }
+
+    service.clear();
+    assertEquals(0, service.downedStack(target));
+    assertTrue(service.putDown(target, null));
+    assertEquals(60, service.maximumBleedoutSeconds(target));
+  }
+
+  @Test
+  void stackedBleedoutUsesItsReducedMaximumForHealthAndExpiry() {
+    DownedService service = service();
+    UUID target = UUID.randomUUID();
+    service.putDown(target, null);
+    service.removeDowned(target);
+    service.putDown(target, null);
+
+    assertFalse(service.putDown(target, null));
+    assertEquals(2, service.downedStack(target));
+    assertEquals(50, service.maximumBleedoutSeconds(target));
+
+    for (int tick = 0; tick < 250; tick++) {
+      assertTrue(service.advance().bledOut().isEmpty());
+    }
+    assertEquals(0.5, service.remainingHealthRatio(target), 1.0E-9);
+
+    for (int tick = 250; tick < 499; tick++) {
+      assertTrue(service.advance().bledOut().isEmpty());
+    }
+    assertEquals(java.util.List.of(target), service.advance().bledOut());
+  }
+
+  @Test
   void onePlayerCannotReviveTwoTargetsAndCancellationPreservesBleedout() {
     DownedService service = service();
     UUID first = UUID.randomUUID();
@@ -141,6 +184,6 @@ class DownedServiceTest {
   }
 
   private DownedService service() {
-    return new DownedService(new DownedSettings(60, 5, 2.0, 0.30, 0.20, 2));
+    return new DownedService(new DownedSettings(60, 10, 10, 5, 2.0, 0.30, 0.20, 2));
   }
 }
