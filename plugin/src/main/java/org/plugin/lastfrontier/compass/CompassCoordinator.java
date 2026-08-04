@@ -13,7 +13,6 @@ import org.bukkit.plugin.java.JavaPlugin;
 import org.plugin.lastfrontier.border.BorderCoordinator;
 import org.plugin.lastfrontier.border.BorderUiState;
 import org.plugin.lastfrontier.border.BorderZone;
-import org.plugin.lastfrontier.message.GameAnnouncementFormatter;
 import org.plugin.lastfrontier.participant.Participant;
 import org.plugin.lastfrontier.participant.ParticipantRegistry;
 import org.plugin.lastfrontier.resource.SupplyCoordinator;
@@ -57,9 +56,25 @@ public final class CompassCoordinator {
     if (!prepared) {
       return;
     }
-    int updatedPlayers = updateBorderTargets(true);
-    if (updatedPlayers > 0) {
-      Bukkit.broadcastMessage(GameAnnouncementFormatter.compassUpdated());
+    updateBorderTargets(true);
+  }
+
+  public boolean trackBorder(Player player) {
+    Objects.requireNonNull(player, "player");
+    if (!prepared || !isGameWorld(player)) {
+      return false;
+    }
+    try {
+      updateBorderTarget(player);
+      return true;
+    } catch (RuntimeException exception) {
+      plugin
+          .getLogger()
+          .log(
+              Level.WARNING,
+              "Failed to select the border compass target for " + player.getName() + '.',
+              exception);
+      return false;
     }
   }
 
