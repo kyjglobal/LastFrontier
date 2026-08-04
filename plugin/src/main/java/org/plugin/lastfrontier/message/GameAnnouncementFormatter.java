@@ -17,11 +17,11 @@ public final class GameAnnouncementFormatter {
         + ", "
         + z
         + " )"
-        + ChatColor.GRAY
+        + ChatColor.WHITE
         + " 에 보급이 소환되었습니다!";
   }
 
   public static String borderShrinking() {
-    return PREFIX + ChatColor.GRAY + "자기장이 줄어듭니다!";
+    return PREFIX + ChatColor.WHITE + "자기장이 줄어듭니다!";
   }
 }
