@@ -5,6 +5,7 @@ import java.util.Objects;
 import org.bukkit.Bukkit;
 import org.plugin.lastfrontier.border.BorderCoordinator;
 import org.plugin.lastfrontier.compass.CompassCoordinator;
+import org.plugin.lastfrontier.combat.CombatCoordinator;
 import org.plugin.lastfrontier.game.GameManager;
 import org.plugin.lastfrontier.match.MatchCoordinator;
 import org.plugin.lastfrontier.participant.ParticipantRegistry;
@@ -22,6 +23,7 @@ public final class DiagnosticService {
   private final TeamCoordinator teams;
   private final BorderCoordinator border;
   private final MatchCoordinator match;
+  private final CombatCoordinator combat;
   private final UiCoordinator ui;
   private final SupplyCoordinator supply;
   private final CompassCoordinator compass;
@@ -35,6 +37,7 @@ public final class DiagnosticService {
       TeamCoordinator teams,
       BorderCoordinator border,
       MatchCoordinator match,
+      CombatCoordinator combat,
       UiCoordinator ui,
       SupplyCoordinator supply,
       CompassCoordinator compass,
@@ -46,6 +49,7 @@ public final class DiagnosticService {
     this.teams = Objects.requireNonNull(teams, "teams");
     this.border = Objects.requireNonNull(border, "border");
     this.match = Objects.requireNonNull(match, "match");
+    this.combat = Objects.requireNonNull(combat, "combat");
     this.ui = Objects.requireNonNull(ui, "ui");
     this.supply = Objects.requireNonNull(supply, "supply");
     this.compass = Objects.requireNonNull(compass, "compass");
@@ -75,6 +79,7 @@ public final class DiagnosticService {
         teams.rosterSummary(),
         border.statusSummary(),
         match.statusSummary(),
+        combat.statusSummary(),
         ui.statusSummary(),
         supply.statusSummary(),
         compass.statusSummary(),

@@ -32,6 +32,11 @@ public final class ConfigurationValidator {
     requireBoolean(configuration, "ui.scoreboard-enabled");
     requireBoolean(configuration, "ui.next-border-warning-enabled");
     requireInteger(configuration, "ui.border-danger-warning-interval-ticks");
+    requireNumber(configuration, "combat.non-player-damage-multiplier");
+    requireNumber(configuration, "combat.maximum-health-multiplier");
+    requireInteger(configuration, "combat.kill-rewards.gunpowder.minimum");
+    requireInteger(configuration, "combat.kill-rewards.gunpowder.maximum");
+    requireNumber(configuration, "combat.kill-rewards.amethyst-shard-chance");
   }
 
   private static void requireString(ConfigurationSection configuration, String path) {

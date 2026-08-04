@@ -4,6 +4,7 @@ import java.util.Arrays;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.attribute.Attribute;
+import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.scoreboard.Scoreboard;
@@ -20,6 +21,7 @@ public final class PlayerSnapshot {
   private final float experience;
   private final int totalExperience;
   private final double health;
+  private final Double maximumHealthBase;
   private final int foodLevel;
   private final float saturation;
   private final boolean allowFlight;
@@ -36,6 +38,10 @@ public final class PlayerSnapshot {
     experience = player.getExp();
     totalExperience = player.getTotalExperience();
     health = player.getHealth();
+    AttributeInstance maximumHealthAttribute =
+        player.getAttribute(Attribute.GENERIC_MAX_HEALTH);
+    maximumHealthBase =
+        maximumHealthAttribute == null ? null : maximumHealthAttribute.getBaseValue();
     foodLevel = player.getFoodLevel();
     saturation = player.getSaturation();
     allowFlight = player.getAllowFlight();
@@ -59,10 +65,13 @@ public final class PlayerSnapshot {
     player.setAllowFlight(allowFlight);
     player.setFlying(allowFlight && flying);
     player.setGameMode(gameMode);
+    AttributeInstance maximumHealthAttribute =
+        player.getAttribute(Attribute.GENERIC_MAX_HEALTH);
+    if (maximumHealthAttribute != null && maximumHealthBase != null) {
+      maximumHealthAttribute.setBaseValue(maximumHealthBase);
+    }
     double maximumHealth =
-        player.getAttribute(Attribute.GENERIC_MAX_HEALTH) == null
-            ? 20.0
-            : player.getAttribute(Attribute.GENERIC_MAX_HEALTH).getValue();
+        maximumHealthAttribute == null ? 20.0 : maximumHealthAttribute.getValue();
     player.setHealth(Math.min(health, maximumHealth));
     player.setScoreboard(scoreboard);
     player.teleport(location);

@@ -33,3 +33,15 @@ ui:
   next-border-warning-enabled: true
   # Current-border danger text flashes once per interval. 100 ticks = 5 seconds.
   border-danger-warning-interval-ticks: 100
+
+combat:
+  # Damage kept when no direct or indirect player attacker can be resolved. Range: 0.0-1.0.
+  non-player-damage-multiplier: 0.5
+  # Multiplies each participant's pre-game base maximum health. Range: >0.0-10.0.
+  maximum-health-multiplier: 2.0
+  kill-rewards:
+    gunpowder:
+      minimum: 1
+      maximum: 3
+    # One shard is granted when the random roll is below this value. Range: 0.0-1.0.
+    amethyst-shard-chance: 0.35

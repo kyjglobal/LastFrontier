@@ -10,6 +10,9 @@ import org.plugin.lastfrontier.border.BorderCoordinator;
 import org.plugin.lastfrontier.border.BorderPoint;
 import org.plugin.lastfrontier.border.BorderSettings;
 import org.plugin.lastfrontier.command.LastFrontierCommand;
+import org.plugin.lastfrontier.combat.CombatCoordinator;
+import org.plugin.lastfrontier.combat.CombatListener;
+import org.plugin.lastfrontier.combat.CombatSettings;
 import org.plugin.lastfrontier.compass.CompassCoordinator;
 import org.plugin.lastfrontier.compass.CompassListener;
 import org.plugin.lastfrontier.game.GameLifecycle;
@@ -45,6 +48,7 @@ public final class LastFrontier extends JavaPlugin {
   private TeamCoordinator teamCoordinator;
   private BorderCoordinator borderCoordinator;
   private MatchCoordinator matchCoordinator;
+  private CombatCoordinator combatCoordinator;
   private UiCoordinator uiCoordinator;
   private SupplyCoordinator supplyCoordinator;
   private CompassCoordinator compassCoordinator;
@@ -56,6 +60,7 @@ public final class LastFrontier extends JavaPlugin {
   private TeamSettings teamSettings;
   private BorderSettings borderSettings;
   private MatchSettings matchSettings;
+  private CombatSettings combatSettings;
   private UiSettings uiSettings;
   private SupplySettings supplySettings;
   private LootSettings lootSettings;
@@ -102,6 +107,8 @@ public final class LastFrontier extends JavaPlugin {
         new TeamCoordinator(this, worldName, teamSettings, new Random(), participantRegistry);
     borderCoordinator =
         new BorderCoordinator(this, worldName, borderSettings, taskRegistry, new Random());
+    combatCoordinator =
+        new CombatCoordinator(this, combatSettings, participantRegistry, new Random());
     matchCoordinator =
         new MatchCoordinator(
             this, participantRegistry, teamCoordinator, taskRegistry, matchSettings);
@@ -137,6 +144,7 @@ public final class LastFrontier extends JavaPlugin {
             borderCoordinator.prepareGame();
             BorderPoint initialCenter = borderCoordinator.getInitialCenter();
             teamCoordinator.prepareGame(initialCenter.x(), initialCenter.z());
+            combatCoordinator.prepareGame();
             supplyCoordinator.prepareGame();
             compassCoordinator.prepareGame();
             int kitRecipients = startingKitService.giveToInitialParticipants(participantRegistry);
@@ -180,6 +188,9 @@ public final class LastFrontier extends JavaPlugin {
                     "LF-RESET-MATCH", "match runtime", matchCoordinator::resetGame, failure);
             failure =
                 runCleanupStep(
+                    "LF-RESET-COMBAT", "combat runtime", combatCoordinator::resetGame, failure);
+            failure =
+                runCleanupStep(
                     "LF-RESET-TEAM", "participant and team runtime", teamCoordinator::resetGame, failure);
             failure =
                 runCleanupStep(
@@ -209,6 +220,7 @@ public final class LastFrontier extends JavaPlugin {
             teamCoordinator,
             borderCoordinator,
             matchCoordinator,
+            combatCoordinator,
             uiCoordinator,
             supplyCoordinator,
             compassCoordinator,
@@ -239,7 +251,9 @@ public final class LastFrontier extends JavaPlugin {
         .registerEvents(
             new ParticipantListener(gameManager, teamCoordinator, recoveryCoordinator), this);
     getServer().getPluginManager().registerEvents(
-        new MatchListener(gameManager, matchCoordinator), this);
+        new MatchListener(gameManager, matchCoordinator, combatCoordinator), this);
+    getServer().getPluginManager().registerEvents(
+        new CombatListener(gameManager, combatCoordinator), this);
     getServer().getPluginManager().registerEvents(
         new UiListener(gameManager, uiCoordinator), this);
     getServer().getPluginManager().registerEvents(
@@ -265,6 +279,7 @@ public final class LastFrontier extends JavaPlugin {
       managementSettings = ManagementSettings.from(getConfig());
       teamSettings = TeamSettings.from(getConfig());
       matchSettings = MatchSettings.from(getConfig());
+      combatSettings = CombatSettings.from(getConfig());
       uiSettings = UiSettings.from(getConfig());
       recoveryCoordinator = new RecoveryCoordinator(this, worldName);
       recoveryCoordinator.initialize();

@@ -7,6 +7,7 @@ import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.attribute.Attribute;
+import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
@@ -32,6 +33,7 @@ final class RecoveryPlayerSnapshot {
   private final float experience;
   private final int totalExperience;
   private final double health;
+  private final Double maximumHealthBase;
   private final int foodLevel;
   private final float saturation;
   private final boolean allowFlight;
@@ -53,6 +55,7 @@ final class RecoveryPlayerSnapshot {
       float experience,
       int totalExperience,
       double health,
+      Double maximumHealthBase,
       int foodLevel,
       float saturation,
       boolean allowFlight,
@@ -77,6 +80,11 @@ final class RecoveryPlayerSnapshot {
     if (!Double.isFinite(health) || health < 0.0) {
       throw new IllegalArgumentException("health must be finite and non-negative");
     }
+    if (maximumHealthBase != null
+        && (!Double.isFinite(maximumHealthBase) || maximumHealthBase <= 0.0)) {
+      throw new IllegalArgumentException(
+          "maximumHealthBase must be finite and positive when present");
+    }
     if (foodLevel < 0 || foodLevel > 20) {
       throw new IllegalArgumentException("food level must be between 0 and 20");
     }
@@ -87,6 +95,7 @@ final class RecoveryPlayerSnapshot {
     this.experience = experience;
     this.totalExperience = totalExperience;
     this.health = health;
+    this.maximumHealthBase = maximumHealthBase;
     this.foodLevel = foodLevel;
     this.saturation = saturation;
     this.allowFlight = allowFlight;
@@ -99,6 +108,8 @@ final class RecoveryPlayerSnapshot {
     if (world == null) {
       throw new IllegalStateException("Player location has no world: " + player.getName());
     }
+    AttributeInstance maximumHealthAttribute =
+        player.getAttribute(Attribute.GENERIC_MAX_HEALTH);
     return new RecoveryPlayerSnapshot(
         player.getName(),
         world.getName(),
@@ -115,6 +126,7 @@ final class RecoveryPlayerSnapshot {
         player.getExp(),
         player.getTotalExperience(),
         player.getHealth(),
+        maximumHealthAttribute == null ? null : maximumHealthAttribute.getBaseValue(),
         player.getFoodLevel(),
         player.getSaturation(),
         player.getAllowFlight(),
@@ -145,10 +157,13 @@ final class RecoveryPlayerSnapshot {
     player.setGameMode(gameMode);
     player.setAllowFlight(allowFlight);
     player.setFlying(allowFlight && flying);
+    AttributeInstance maximumHealthAttribute =
+        player.getAttribute(Attribute.GENERIC_MAX_HEALTH);
+    if (maximumHealthAttribute != null && maximumHealthBase != null) {
+      maximumHealthAttribute.setBaseValue(maximumHealthBase);
+    }
     double maximumHealth =
-        player.getAttribute(Attribute.GENERIC_MAX_HEALTH) == null
-            ? 20.0
-            : player.getAttribute(Attribute.GENERIC_MAX_HEALTH).getValue();
+        maximumHealthAttribute == null ? 20.0 : maximumHealthAttribute.getValue();
     player.setHealth(Math.max(0.0, Math.min(health, maximumHealth)));
     ScoreboardManager scoreboardManager = Bukkit.getScoreboardManager();
     if (scoreboardManager != null) {
@@ -175,6 +190,7 @@ final class RecoveryPlayerSnapshot {
     section.set("experience.progress", experience);
     section.set("experience.total", totalExperience);
     section.set("health", health);
+    section.set("maximum-health-base", maximumHealthBase);
     section.set("food.level", foodLevel);
     section.set("food.saturation", saturation);
     section.set("flight.allowed", allowFlight);
@@ -199,6 +215,7 @@ final class RecoveryPlayerSnapshot {
           requiredNumber(section, "experience.progress").floatValue(),
           requiredInteger(section, "experience.total"),
           requiredNumber(section, "health").doubleValue(),
+          optionalNumber(section, "maximum-health-base"),
           requiredInteger(section, "food.level"),
           requiredNumber(section, "food.saturation").floatValue(),
           requiredBoolean(section, "flight.allowed"),
@@ -275,6 +292,17 @@ final class RecoveryPlayerSnapshot {
       throw new IllegalStateException("Missing recovery number: " + path);
     }
     return number;
+  }
+
+  private static Double optionalNumber(ConfigurationSection section, String path) {
+    Object value = section.get(path);
+    if (value == null) {
+      return null;
+    }
+    if (!(value instanceof Number number) || !Double.isFinite(number.doubleValue())) {
+      throw new IllegalStateException("Invalid recovery number: " + path);
+    }
+    return number.doubleValue();
   }
 
   private static int requiredInteger(ConfigurationSection section, String path) {

@@ -1,5 +1,6 @@
 package org.plugin.lastfrontier.match;
 
+import java.util.Optional;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -8,6 +9,7 @@ import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.plugin.lastfrontier.game.GameManager;
 import org.plugin.lastfrontier.game.GameState;
+import org.plugin.lastfrontier.combat.CombatCoordinator;
 
 /** Converts lethal participant damage into elimination and handles unexpected real deaths. */
 public final class MatchListener implements Listener {
@@ -16,10 +18,15 @@ public final class MatchListener implements Listener {
 
   private final GameManager gameManager;
   private final MatchCoordinator matchCoordinator;
+  private final CombatCoordinator combatCoordinator;
 
-  public MatchListener(GameManager gameManager, MatchCoordinator matchCoordinator) {
+  public MatchListener(
+      GameManager gameManager,
+      MatchCoordinator matchCoordinator,
+      CombatCoordinator combatCoordinator) {
     this.gameManager = gameManager;
     this.matchCoordinator = matchCoordinator;
+    this.combatCoordinator = combatCoordinator;
   }
 
   @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
@@ -35,8 +42,15 @@ public final class MatchListener implements Listener {
       return;
     }
 
+    Optional<Player> killer =
+        combatCoordinator
+            .resolvePlayerAttacker(event)
+            .filter(attacker -> !attacker.getUniqueId().equals(player.getUniqueId()));
     event.setCancelled(true);
-    matchCoordinator.eliminate(player);
+    EliminationResult result = matchCoordinator.eliminate(player);
+    if (result.changed()) {
+      killer.ifPresent(combatCoordinator::rewardKill);
+    }
   }
 
   @EventHandler(priority = EventPriority.HIGHEST)
@@ -52,6 +66,12 @@ public final class MatchListener implements Listener {
     event.setDroppedExp(0);
     event.getDrops().clear();
     matchCoordinator.scheduleDeathRecovery(player);
-    matchCoordinator.eliminate(player);
+    EliminationResult result = matchCoordinator.eliminate(player);
+    Player killer = player.getKiller();
+    if (result.changed()
+        && killer != null
+        && !killer.getUniqueId().equals(player.getUniqueId())) {
+      combatCoordinator.rewardKill(killer);
+    }
   }
 }
