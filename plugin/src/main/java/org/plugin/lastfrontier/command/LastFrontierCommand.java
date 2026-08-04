@@ -13,6 +13,7 @@ import org.plugin.lastfrontier.LastFrontier;
 import org.plugin.lastfrontier.border.BorderCoordinator;
 import org.plugin.lastfrontier.game.GameManager;
 import org.plugin.lastfrontier.game.GameState;
+import org.plugin.lastfrontier.match.MatchCoordinator;
 import org.plugin.lastfrontier.team.TeamCoordinator;
 
 /** Handles administrator commands for the current battle royale game. */
@@ -25,16 +26,19 @@ public final class LastFrontierCommand implements CommandExecutor, TabCompleter 
   private final GameManager gameManager;
   private final TeamCoordinator teamCoordinator;
   private final BorderCoordinator borderCoordinator;
+  private final MatchCoordinator matchCoordinator;
 
   public LastFrontierCommand(
       LastFrontier plugin,
       GameManager gameManager,
       TeamCoordinator teamCoordinator,
-      BorderCoordinator borderCoordinator) {
+      BorderCoordinator borderCoordinator,
+      MatchCoordinator matchCoordinator) {
     this.plugin = plugin;
     this.gameManager = gameManager;
     this.teamCoordinator = teamCoordinator;
     this.borderCoordinator = borderCoordinator;
+    this.matchCoordinator = matchCoordinator;
   }
 
   @Override
@@ -99,7 +103,9 @@ public final class LastFrontierCommand implements CommandExecutor, TabCompleter 
             + " | "
             + teamCoordinator.rosterSummary()
             + " | "
-            + borderCoordinator.statusSummary());
+            + borderCoordinator.statusSummary()
+            + " | "
+            + matchCoordinator.statusSummary());
     return true;
   }
 
@@ -125,7 +131,9 @@ public final class LastFrontierCommand implements CommandExecutor, TabCompleter 
             + " | "
             + teamCoordinator.rosterSummary()
             + " | "
-            + borderCoordinator.statusSummary());
+            + borderCoordinator.statusSummary()
+            + " | "
+            + matchCoordinator.statusSummary());
     return true;
   }
 

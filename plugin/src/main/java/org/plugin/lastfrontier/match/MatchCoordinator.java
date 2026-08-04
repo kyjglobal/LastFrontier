@@ -1,0 +1,190 @@
+package org.plugin.lastfrontier.match;
+
+import java.util.Objects;
+import java.util.UUID;
+import java.util.logging.Level;
+import org.bukkit.Bukkit;
+import org.bukkit.ChatColor;
+import org.bukkit.entity.Player;
+import org.bukkit.plugin.java.JavaPlugin;
+import org.bukkit.scheduler.BukkitTask;
+import org.plugin.lastfrontier.game.GameManager;
+import org.plugin.lastfrontier.game.GameTaskRegistry;
+import org.plugin.lastfrontier.participant.ParticipantRegistry;
+import org.plugin.lastfrontier.participant.ParticipantState;
+import org.plugin.lastfrontier.team.TeamCoordinator;
+
+/** Connects pure elimination rules to Bukkit announcements and game shutdown. */
+public final class MatchCoordinator {
+
+  private final JavaPlugin plugin;
+  private final MatchService service;
+  private final TeamCoordinator teamCoordinator;
+  private final GameTaskRegistry taskRegistry;
+  private final MatchSettings settings;
+  private GameManager gameManager;
+  private RegisteredBukkitTask endingTask;
+
+  public MatchCoordinator(
+      JavaPlugin plugin,
+      ParticipantRegistry participants,
+      TeamCoordinator teamCoordinator,
+      GameTaskRegistry taskRegistry,
+      MatchSettings settings) {
+    this.plugin = Objects.requireNonNull(plugin, "plugin");
+    this.service = new MatchService(participants);
+    this.teamCoordinator = Objects.requireNonNull(teamCoordinator, "teamCoordinator");
+    this.taskRegistry = Objects.requireNonNull(taskRegistry, "taskRegistry");
+    this.settings = Objects.requireNonNull(settings, "settings");
+  }
+
+  public void bindGameManager(GameManager gameManager) {
+    if (this.gameManager != null) {
+      throw new IllegalStateException("Game manager is already bound");
+    }
+    this.gameManager = Objects.requireNonNull(gameManager, "gameManager");
+  }
+
+  public void startGame() {
+    cancelEndingTask();
+    service.start();
+  }
+
+  public void resetGame() {
+    cancelEndingTask();
+    service.reset();
+  }
+
+  public boolean canEliminate(UUID uniqueId) {
+    return service.canEliminate(uniqueId);
+  }
+
+  public EliminationResult eliminate(Player player) {
+    EliminationResult result = service.eliminate(player.getUniqueId());
+    if (!result.changed()) {
+      return result;
+    }
+
+    teamCoordinator.applyElimination(player);
+    Bukkit.broadcastMessage(
+        ChatColor.RED + "[LastFrontier] " + player.getName() + " 님이 탈락했습니다.");
+    if (result.outcome().isTerminal()) {
+      announceAndScheduleEnd(result.outcome());
+    }
+    return result;
+  }
+
+  /** Schedules a one-tick recovery for an unexpected real death before result shutdown runs. */
+  public void scheduleDeathRecovery(Player player) {
+    RegisteredBukkitTask recoveryTask = new RegisteredBukkitTask();
+    taskRegistry.register(recoveryTask);
+    try {
+      BukkitTask bukkitTask =
+          Bukkit.getScheduler()
+              .runTask(
+                  plugin,
+                  () -> {
+                    taskRegistry.unregister(recoveryTask);
+                    if (!player.isOnline()) {
+                      return;
+                    }
+                    if (player.isDead()) {
+                      player.spigot().respawn();
+                    }
+                    teamCoordinator.applyEliminatedPlayerState(player);
+                  });
+      recoveryTask.bind(bukkitTask);
+    } catch (RuntimeException exception) {
+      taskRegistry.unregister(recoveryTask);
+      throw exception;
+    }
+  }
+
+  public String statusSummary() {
+    MatchOutcome outcome = service.getOutcome();
+    String winner =
+        outcome.type() == MatchOutcomeType.VICTORY
+            ? ", winner=" + outcome.winningTeamId()
+            : "";
+    return "result="
+        + outcome.type()
+        + winner
+        + ", alive="
+        + outcome.aliveParticipantCount()
+        + ", end-delay="
+        + settings.endDelaySeconds()
+        + "s";
+  }
+
+  private void announceAndScheduleEnd(MatchOutcome outcome) {
+    if (gameManager == null) {
+      throw new IllegalStateException("Game manager is not bound");
+    }
+
+    String resultMessage =
+        outcome.type() == MatchOutcomeType.VICTORY
+            ? outcome.winningTeamId() + "팀이 최종 승리했습니다!"
+            : "생존 팀이 없어 무승부로 종료됩니다.";
+    Bukkit.broadcastMessage(ChatColor.GOLD + "[LastFrontier] " + resultMessage);
+    Bukkit.broadcastMessage(
+        ChatColor.YELLOW
+            + "[LastFrontier] "
+            + settings.endDelaySeconds()
+            + "초 후 게임 상태를 복구합니다.");
+
+    RegisteredBukkitTask registeredTask = new RegisteredBukkitTask();
+    endingTask = taskRegistry.register(registeredTask);
+    long delayTicks = Math.max(1L, settings.endDelaySeconds() * 20L);
+    try {
+      BukkitTask bukkitTask =
+          Bukkit.getScheduler()
+              .runTaskLater(
+                  plugin,
+                  () -> {
+                    taskRegistry.unregister(registeredTask);
+                    if (endingTask == registeredTask) {
+                      endingTask = null;
+                    }
+                    try {
+                      gameManager.stopGame();
+                    } catch (RuntimeException exception) {
+                      plugin
+                          .getLogger()
+                          .log(Level.SEVERE, "Failed to stop and restore the finished game.", exception);
+                    }
+                  },
+                  delayTicks);
+      registeredTask.bind(bukkitTask);
+    } catch (RuntimeException exception) {
+      endingTask = null;
+      taskRegistry.unregister(registeredTask);
+      throw exception;
+    }
+  }
+
+  private void cancelEndingTask() {
+    if (endingTask == null) {
+      return;
+    }
+    RegisteredBukkitTask pending = endingTask;
+    endingTask = null;
+    taskRegistry.unregister(pending);
+    pending.cancel();
+  }
+
+  private static final class RegisteredBukkitTask implements GameTaskRegistry.CancellableTask {
+
+    private BukkitTask delegate;
+
+    void bind(BukkitTask delegate) {
+      this.delegate = Objects.requireNonNull(delegate, "delegate");
+    }
+
+    @Override
+    public void cancel() {
+      if (delegate != null) {
+        delegate.cancel();
+      }
+    }
+  }
+}

@@ -3,6 +3,8 @@ settings:
 
 game:
   world: world
+  # Time between announcing the result and restoring the game state. Range: 0-300.
+  end-delay-seconds: 10
 
 teams:
   # Original Skript default: 2 teams. Supported range: 1-16.

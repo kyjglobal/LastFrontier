@@ -21,6 +21,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scoreboard.Scoreboard;
 import org.bukkit.scoreboard.ScoreboardManager;
 import org.bukkit.scoreboard.Team;
+import org.bukkit.util.Vector;
 import org.plugin.lastfrontier.participant.Participant;
 import org.plugin.lastfrontier.participant.ParticipantRegistry;
 import org.plugin.lastfrontier.participant.ParticipantState;
@@ -52,7 +53,7 @@ public final class TeamCoordinator {
   private final Logger logger;
   private final String worldName;
   private final TeamSettings settings;
-  private final ParticipantRegistry participants = new ParticipantRegistry();
+  private final ParticipantRegistry participants;
   private final BalancedTeamAllocator allocator = new BalancedTeamAllocator();
   private final SpawnPointCalculator spawnPointCalculator = new SpawnPointCalculator();
   private final SafeSpawnFinder safeSpawnFinder = new SafeSpawnFinder();
@@ -66,11 +67,21 @@ public final class TeamCoordinator {
 
   public TeamCoordinator(
       JavaPlugin plugin, String worldName, TeamSettings settings, Random random) {
+    this(plugin, worldName, settings, random, new ParticipantRegistry());
+  }
+
+  public TeamCoordinator(
+      JavaPlugin plugin,
+      String worldName,
+      TeamSettings settings,
+      Random random,
+      ParticipantRegistry participants) {
     this.plugin = Objects.requireNonNull(plugin, "plugin");
     this.logger = plugin.getLogger();
     this.worldName = Objects.requireNonNull(worldName, "worldName");
     this.settings = Objects.requireNonNull(settings, "settings");
     this.random = Objects.requireNonNull(random, "random");
+    this.participants = Objects.requireNonNull(participants, "participants");
   }
 
   public void prepareGame() {
@@ -188,6 +199,24 @@ public final class TeamCoordinator {
     return prepared ? scoreboardTeams.size() : 0;
   }
 
+  public void applyElimination(Player player) {
+    participants
+        .find(player.getUniqueId())
+        .ifPresent(this::removeTeamEntry);
+    applyEliminatedPlayerState(player);
+  }
+
+  public void applyEliminatedPlayerState(Player player) {
+    player.closeInventory();
+    player.setFireTicks(0);
+    player.setFallDistance(0.0F);
+    player.setVelocity(new Vector());
+    player.setGameMode(GameMode.SPECTATOR);
+    if (gameScoreboard != null) {
+      player.setScoreboard(gameScoreboard);
+    }
+  }
+
   public String rosterSummary() {
     if (!prepared) {
       return "teams=0, participants=0";
@@ -265,12 +294,14 @@ public final class TeamCoordinator {
 
   private void reconnectParticipant(Player player, Participant participant) {
     player.setScoreboard(gameScoreboard);
-    if (participant.getTeamId() != null) {
+    if (participant.getTeamId() != null
+        && (participant.getState() == ParticipantState.ALIVE
+            || participant.getState() == ParticipantState.DOWNED)) {
       scoreboardTeams.get(participant.getTeamId()).addEntry(player.getName());
     }
     if (participant.getState() == ParticipantState.SPECTATING
         || participant.getState() == ParticipantState.ELIMINATED) {
-      player.setGameMode(GameMode.SPECTATOR);
+      applyEliminatedPlayerState(player);
     }
     player.sendMessage(ChatColor.AQUA + "기존 참가자 상태와 팀이 복구되었습니다.");
   }

@@ -12,7 +12,11 @@ import org.plugin.lastfrontier.command.LastFrontierCommand;
 import org.plugin.lastfrontier.game.GameLifecycle;
 import org.plugin.lastfrontier.game.GameManager;
 import org.plugin.lastfrontier.game.GameTaskRegistry;
+import org.plugin.lastfrontier.match.MatchCoordinator;
+import org.plugin.lastfrontier.match.MatchListener;
+import org.plugin.lastfrontier.match.MatchSettings;
 import org.plugin.lastfrontier.participant.ParticipantListener;
+import org.plugin.lastfrontier.participant.ParticipantRegistry;
 import org.plugin.lastfrontier.team.TeamCoordinator;
 import org.plugin.lastfrontier.team.TeamSettings;
 
@@ -21,8 +25,10 @@ public final class LastFrontier extends JavaPlugin {
   private GameManager gameManager;
   private TeamCoordinator teamCoordinator;
   private BorderCoordinator borderCoordinator;
+  private MatchCoordinator matchCoordinator;
   private TeamSettings teamSettings;
   private BorderSettings borderSettings;
+  private MatchSettings matchSettings;
 
   @Override
   public void onEnable() {
@@ -57,10 +63,15 @@ public final class LastFrontier extends JavaPlugin {
 
   private void initializeGameSystems() {
     GameTaskRegistry taskRegistry = new GameTaskRegistry();
+    ParticipantRegistry participantRegistry = new ParticipantRegistry();
     String worldName = getConfig().getString("game.world", "").trim();
-    teamCoordinator = new TeamCoordinator(this, worldName, teamSettings, new Random());
+    teamCoordinator =
+        new TeamCoordinator(this, worldName, teamSettings, new Random(), participantRegistry);
     borderCoordinator =
         new BorderCoordinator(this, worldName, borderSettings, taskRegistry, new Random());
+    matchCoordinator =
+        new MatchCoordinator(
+            this, participantRegistry, teamCoordinator, taskRegistry, matchSettings);
     GameLifecycle lifecycle =
         new GameLifecycle() {
           @Override
@@ -75,6 +86,7 @@ public final class LastFrontier extends JavaPlugin {
           public void onStarted() {
             getLogger().info("Game state changed to RUNNING.");
             teamCoordinator.markRunning();
+            matchCoordinator.startGame();
             borderCoordinator.startGame();
           }
 
@@ -88,9 +100,18 @@ public final class LastFrontier extends JavaPlugin {
             getLogger().info("Game state changed to RESETTING.");
             RuntimeException failure = null;
             try {
-              teamCoordinator.resetGame();
+              matchCoordinator.resetGame();
             } catch (RuntimeException exception) {
               failure = exception;
+            }
+            try {
+              teamCoordinator.resetGame();
+            } catch (RuntimeException exception) {
+              if (failure == null) {
+                failure = exception;
+              } else {
+                failure.addSuppressed(exception);
+              }
             }
             try {
               borderCoordinator.resetGame();
@@ -108,6 +129,7 @@ public final class LastFrontier extends JavaPlugin {
         };
 
     gameManager = new GameManager(taskRegistry, lifecycle);
+    matchCoordinator.bindGameManager(gameManager);
 
     PluginCommand command = getCommand("lf");
     if (command == null) {
@@ -115,12 +137,15 @@ public final class LastFrontier extends JavaPlugin {
     }
 
     LastFrontierCommand commandHandler =
-        new LastFrontierCommand(this, gameManager, teamCoordinator, borderCoordinator);
+        new LastFrontierCommand(
+            this, gameManager, teamCoordinator, borderCoordinator, matchCoordinator);
     command.setExecutor(commandHandler);
     command.setTabCompleter(commandHandler);
     getServer()
         .getPluginManager()
         .registerEvents(new ParticipantListener(gameManager, teamCoordinator), this);
+    getServer().getPluginManager().registerEvents(
+        new MatchListener(gameManager, matchCoordinator), this);
   }
 
   private void validateConfiguration() {
@@ -129,6 +154,7 @@ public final class LastFrontier extends JavaPlugin {
       throw new IllegalStateException("Configuration value 'game.world' must not be blank.");
     }
     teamSettings = TeamSettings.from(getConfig());
+    matchSettings = MatchSettings.from(getConfig());
     borderSettings = BorderConfigurationLoader.load(this);
   }
 }
