@@ -16,6 +16,7 @@ final class LootCrate implements InventoryHolder {
   private final Location location;
   private final BlockData replacedBlockData;
   private Inventory inventory;
+  private UUID labelEntityId;
 
   LootCrate(
       UUID crateId,
@@ -55,6 +56,17 @@ final class LootCrate implements InventoryHolder {
       throw new IllegalStateException("Loot-crate inventory is already bound");
     }
     this.inventory = Objects.requireNonNull(inventory, "inventory");
+  }
+
+  void bindLabel(UUID labelEntityId) {
+    if (this.labelEntityId != null) {
+      throw new IllegalStateException("Loot-crate label is already bound");
+    }
+    this.labelEntityId = Objects.requireNonNull(labelEntityId, "labelEntityId");
+  }
+
+  UUID labelEntityId() {
+    return labelEntityId;
   }
 
   @Override

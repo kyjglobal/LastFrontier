@@ -20,8 +20,11 @@ import org.bukkit.block.Block;
 import org.bukkit.block.Chest;
 import org.bukkit.block.Container;
 import org.bukkit.block.data.BlockData;
+import org.bukkit.entity.Display;
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.HumanEntity;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.TextDisplay;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.persistence.PersistentDataType;
@@ -30,7 +33,6 @@ import org.bukkit.plugin.java.JavaPlugin;
 /** Creates, opens, destroys, and removes per-player loot crates for one match. */
 public final class LootCrateCoordinator {
 
-  private static final String TITLE_PREFIX = "전리품 - ";
   private static final int SEARCH_RADIUS = 3;
 
   private final JavaPlugin plugin;
@@ -160,6 +162,7 @@ public final class LootCrateCoordinator {
     if (crate == null) {
       return false;
     }
+    removeLabel(crate);
     closeViewers(crate);
     dropContents(crate);
     return true;
@@ -185,6 +188,7 @@ public final class LootCrateCoordinator {
             snapshot.ownerName(),
             target.getLocation(),
             replacedBlockData);
+    String displayName = LootCrateNames.itemLabel(snapshot.ownerName());
 
     try {
       target.setType(Material.CHEST, false);
@@ -192,7 +196,7 @@ public final class LootCrateCoordinator {
         throw new IllegalStateException("Placed loot-crate block did not become a chest");
       }
       chest.getSnapshotInventory().clear();
-      chest.setCustomName(ChatColor.DARK_RED + snapshot.ownerName() + "의 전리품 상자");
+      chest.setCustomName(ChatColor.DARK_RED + displayName);
       chest
           .getPersistentDataContainer()
           .set(crateIdKey, PersistentDataType.STRING, crateId.toString());
@@ -202,11 +206,13 @@ public final class LootCrateCoordinator {
 
       Inventory inventory =
           Bukkit.createInventory(
-              crate, LootCrateContents.INVENTORY_SIZE, TITLE_PREFIX + snapshot.ownerName());
+              crate, LootCrateContents.INVENTORY_SIZE, ChatColor.DARK_RED + displayName);
       crate.bind(inventory);
       for (int slot = 0; slot < snapshot.items().size(); slot++) {
         inventory.setItem(slot, snapshot.items().get(slot).clone());
       }
+      TextDisplay label = createLabel(target.getLocation(), displayName);
+      crate.bindLabel(label.getUniqueId());
       cratesByBlock.put(LootCrateBlockKey.from(target), crate);
       plugin
           .getLogger()
@@ -219,6 +225,7 @@ public final class LootCrateCoordinator {
                   + snapshot.items().size()
                   + " occupied slots.");
     } catch (RuntimeException exception) {
+      removeLabel(crate);
       target.setBlockData(replacedBlockData, false);
       throw exception;
     }
@@ -285,11 +292,45 @@ public final class LootCrateCoordinator {
   }
 
   private void removeAtGameEnd(LootCrate crate) {
+    removeLabel(crate);
     closeViewers(crate);
     crate.getInventory().clear();
     Block block = crate.location().getBlock();
     if (isMarkedCrate(block, crate)) {
       block.setBlockData(crate.replacedBlockData(), false);
+    }
+  }
+
+  private TextDisplay createLabel(Location chestLocation, String displayName) {
+    World world = chestLocation.getWorld();
+    if (world == null) {
+      throw new IllegalStateException("Loot-crate label location has no world");
+    }
+    Location labelLocation = chestLocation.clone().add(0.5, 1.35, 0.5);
+    return world.spawn(
+        labelLocation,
+        TextDisplay.class,
+        label -> {
+          label.setText(ChatColor.WHITE + displayName);
+          label.setBillboard(Display.Billboard.CENTER);
+          label.setShadowed(true);
+          label.setSeeThrough(true);
+          label.setDefaultBackground(false);
+          label.setViewRange(20.0F);
+          label.setGravity(false);
+          label.setInvulnerable(true);
+          label.setPersistent(false);
+        });
+  }
+
+  private void removeLabel(LootCrate crate) {
+    UUID labelEntityId = crate.labelEntityId();
+    if (labelEntityId == null) {
+      return;
+    }
+    Entity label = Bukkit.getEntity(labelEntityId);
+    if (label != null) {
+      label.remove();
     }
   }
 
