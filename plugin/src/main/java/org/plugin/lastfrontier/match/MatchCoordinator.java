@@ -3,6 +3,7 @@ package org.plugin.lastfrontier.match;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.logging.Level;
+import java.util.function.Consumer;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.entity.Player;
@@ -24,6 +25,8 @@ public final class MatchCoordinator {
   private final MatchSettings settings;
   private GameManager gameManager;
   private RegisteredBukkitTask endingTask;
+  private Consumer<MatchOutcome> resultListener = ignored -> {};
+  private boolean resultListenerBound;
 
   public MatchCoordinator(
       JavaPlugin plugin,
@@ -43,6 +46,14 @@ public final class MatchCoordinator {
       throw new IllegalStateException("Game manager is already bound");
     }
     this.gameManager = Objects.requireNonNull(gameManager, "gameManager");
+  }
+
+  public void bindResultListener(Consumer<MatchOutcome> resultListener) {
+    if (resultListenerBound) {
+      throw new IllegalStateException("Result listener is already bound");
+    }
+    this.resultListener = Objects.requireNonNull(resultListener, "resultListener");
+    resultListenerBound = true;
   }
 
   public void startGame() {
@@ -116,9 +127,24 @@ public final class MatchCoordinator {
         + "s";
   }
 
+  public MatchOutcome getOutcome() {
+    return service.getOutcome();
+  }
+
+  public int getEndDelaySeconds() {
+    return settings.endDelaySeconds();
+  }
+
   private void announceAndScheduleEnd(MatchOutcome outcome) {
     if (gameManager == null) {
       throw new IllegalStateException("Game manager is not bound");
+    }
+
+    try {
+      resultListener.accept(outcome);
+    } catch (RuntimeException exception) {
+      plugin.getLogger().log(
+          Level.WARNING, "Result UI failed without interrupting match shutdown.", exception);
     }
 
     String resultMessage =

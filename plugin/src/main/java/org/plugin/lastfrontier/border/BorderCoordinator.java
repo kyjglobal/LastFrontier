@@ -185,6 +185,40 @@ public final class BorderCoordinator {
         next);
   }
 
+  public Optional<BorderUiState> uiState() {
+    if (!prepared || runtime == null) {
+      return Optional.empty();
+    }
+    BorderUpdate update = runtime.snapshot();
+    long remainingSeconds =
+        (update.remainingTicks() + BorderRuntime.TICKS_PER_SECOND - 1L)
+            / BorderRuntime.TICKS_PER_SECOND;
+    int stageIndex = update.stageNumber() - 1;
+    int totalTicks =
+        switch (update.phase()) {
+          case WAITING -> settings.stages().get(stageIndex).waitSeconds()
+              * BorderRuntime.TICKS_PER_SECOND;
+          case SHRINKING -> settings.stages().get(stageIndex).shrinkSeconds()
+              * BorderRuntime.TICKS_PER_SECOND;
+          case COMPLETE -> 0;
+        };
+    double remainingProgress =
+        totalTicks == 0 ? 1.0 : (double) update.remainingTicks() / totalTicks;
+    Optional<BorderZone> nextZone =
+        runtime
+            .nextTarget()
+            .map(target -> new BorderZone(target.center(), target.stage().size()));
+    return Optional.of(
+        new BorderUiState(
+            update.stageNumber(),
+            update.stageCount(),
+            update.phase(),
+            remainingSeconds,
+            remainingProgress,
+            new BorderZone(update.center(), update.currentSize()),
+            nextZone));
+  }
+
   private boolean tickBorder() {
     BorderUpdate update = runtime.tick();
     WorldBorder border = world.getWorldBorder();

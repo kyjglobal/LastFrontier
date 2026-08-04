@@ -105,11 +105,13 @@ public final class BorderRuntime {
       boolean stageChanged) {
     BorderPoint center = current().center();
     double size = current().stage().size();
+    int visibleRemainingTicks = remainingTicks;
     if (phase == BorderPhase.SHRINKING) {
       BorderStageTarget next = plan.targets().get(stageIndex + 1);
       double progress = (double) transitionElapsedTicks / transitionTotalTicks;
       center = current().center().interpolate(next.center(), progress);
       size = current().stage().size() + (next.stage().size() - current().stage().size()) * progress;
+      visibleRemainingTicks = Math.max(0, transitionTotalTicks - transitionElapsedTicks);
     }
     return new BorderUpdate(
         stageIndex + 1,
@@ -117,7 +119,7 @@ public final class BorderRuntime {
         phase,
         center,
         size,
-        remainingTicks,
+        visibleRemainingTicks,
         transitionStarted,
         transitionTargetSize,
         transitionSeconds,

@@ -15,6 +15,7 @@ import org.plugin.lastfrontier.game.GameManager;
 import org.plugin.lastfrontier.game.GameState;
 import org.plugin.lastfrontier.match.MatchCoordinator;
 import org.plugin.lastfrontier.team.TeamCoordinator;
+import org.plugin.lastfrontier.ui.UiCoordinator;
 
 /** Handles administrator commands for the current battle royale game. */
 public final class LastFrontierCommand implements CommandExecutor, TabCompleter {
@@ -27,18 +28,21 @@ public final class LastFrontierCommand implements CommandExecutor, TabCompleter 
   private final TeamCoordinator teamCoordinator;
   private final BorderCoordinator borderCoordinator;
   private final MatchCoordinator matchCoordinator;
+  private final UiCoordinator uiCoordinator;
 
   public LastFrontierCommand(
       LastFrontier plugin,
       GameManager gameManager,
       TeamCoordinator teamCoordinator,
       BorderCoordinator borderCoordinator,
-      MatchCoordinator matchCoordinator) {
+      MatchCoordinator matchCoordinator,
+      UiCoordinator uiCoordinator) {
     this.plugin = plugin;
     this.gameManager = gameManager;
     this.teamCoordinator = teamCoordinator;
     this.borderCoordinator = borderCoordinator;
     this.matchCoordinator = matchCoordinator;
+    this.uiCoordinator = uiCoordinator;
   }
 
   @Override
@@ -105,7 +109,9 @@ public final class LastFrontierCommand implements CommandExecutor, TabCompleter 
             + " | "
             + borderCoordinator.statusSummary()
             + " | "
-            + matchCoordinator.statusSummary());
+            + matchCoordinator.statusSummary()
+            + " | "
+            + uiCoordinator.statusSummary());
     return true;
   }
 
@@ -133,7 +139,9 @@ public final class LastFrontierCommand implements CommandExecutor, TabCompleter 
             + " | "
             + borderCoordinator.statusSummary()
             + " | "
-            + matchCoordinator.statusSummary());
+            + matchCoordinator.statusSummary()
+            + " | "
+            + uiCoordinator.statusSummary());
     return true;
   }
 

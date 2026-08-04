@@ -19,6 +19,9 @@ import org.plugin.lastfrontier.participant.ParticipantListener;
 import org.plugin.lastfrontier.participant.ParticipantRegistry;
 import org.plugin.lastfrontier.team.TeamCoordinator;
 import org.plugin.lastfrontier.team.TeamSettings;
+import org.plugin.lastfrontier.ui.UiCoordinator;
+import org.plugin.lastfrontier.ui.UiListener;
+import org.plugin.lastfrontier.ui.UiSettings;
 
 public final class LastFrontier extends JavaPlugin {
 
@@ -26,9 +29,11 @@ public final class LastFrontier extends JavaPlugin {
   private TeamCoordinator teamCoordinator;
   private BorderCoordinator borderCoordinator;
   private MatchCoordinator matchCoordinator;
+  private UiCoordinator uiCoordinator;
   private TeamSettings teamSettings;
   private BorderSettings borderSettings;
   private MatchSettings matchSettings;
+  private UiSettings uiSettings;
 
   @Override
   public void onEnable() {
@@ -72,6 +77,15 @@ public final class LastFrontier extends JavaPlugin {
     matchCoordinator =
         new MatchCoordinator(
             this, participantRegistry, teamCoordinator, taskRegistry, matchSettings);
+    uiCoordinator =
+        new UiCoordinator(
+            this,
+            borderCoordinator,
+            participantRegistry,
+            teamCoordinator,
+            matchCoordinator,
+            taskRegistry,
+            uiSettings);
     GameLifecycle lifecycle =
         new GameLifecycle() {
           @Override
@@ -80,6 +94,7 @@ public final class LastFrontier extends JavaPlugin {
             borderCoordinator.prepareGame();
             BorderPoint initialCenter = borderCoordinator.getInitialCenter();
             teamCoordinator.prepareGame(initialCenter.x(), initialCenter.z());
+            uiCoordinator.prepareGame();
           }
 
           @Override
@@ -88,6 +103,7 @@ public final class LastFrontier extends JavaPlugin {
             teamCoordinator.markRunning();
             matchCoordinator.startGame();
             borderCoordinator.startGame();
+            uiCoordinator.startGame();
           }
 
           @Override
@@ -100,9 +116,18 @@ public final class LastFrontier extends JavaPlugin {
             getLogger().info("Game state changed to RESETTING.");
             RuntimeException failure = null;
             try {
-              matchCoordinator.resetGame();
+              uiCoordinator.resetGame();
             } catch (RuntimeException exception) {
               failure = exception;
+            }
+            try {
+              matchCoordinator.resetGame();
+            } catch (RuntimeException exception) {
+              if (failure == null) {
+                failure = exception;
+              } else {
+                failure.addSuppressed(exception);
+              }
             }
             try {
               teamCoordinator.resetGame();
@@ -130,6 +155,7 @@ public final class LastFrontier extends JavaPlugin {
 
     gameManager = new GameManager(taskRegistry, lifecycle);
     matchCoordinator.bindGameManager(gameManager);
+    matchCoordinator.bindResultListener(uiCoordinator::showResult);
 
     PluginCommand command = getCommand("lf");
     if (command == null) {
@@ -138,7 +164,12 @@ public final class LastFrontier extends JavaPlugin {
 
     LastFrontierCommand commandHandler =
         new LastFrontierCommand(
-            this, gameManager, teamCoordinator, borderCoordinator, matchCoordinator);
+            this,
+            gameManager,
+            teamCoordinator,
+            borderCoordinator,
+            matchCoordinator,
+            uiCoordinator);
     command.setExecutor(commandHandler);
     command.setTabCompleter(commandHandler);
     getServer()
@@ -146,6 +177,8 @@ public final class LastFrontier extends JavaPlugin {
         .registerEvents(new ParticipantListener(gameManager, teamCoordinator), this);
     getServer().getPluginManager().registerEvents(
         new MatchListener(gameManager, matchCoordinator), this);
+    getServer().getPluginManager().registerEvents(
+        new UiListener(gameManager, uiCoordinator), this);
   }
 
   private void validateConfiguration() {
@@ -155,6 +188,7 @@ public final class LastFrontier extends JavaPlugin {
     }
     teamSettings = TeamSettings.from(getConfig());
     matchSettings = MatchSettings.from(getConfig());
+    uiSettings = UiSettings.from(getConfig());
     borderSettings = BorderConfigurationLoader.load(this);
   }
 }

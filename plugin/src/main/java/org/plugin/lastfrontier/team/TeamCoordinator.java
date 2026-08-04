@@ -199,6 +199,13 @@ public final class TeamCoordinator {
     return prepared ? scoreboardTeams.size() : 0;
   }
 
+  public Scoreboard getGameScoreboard() {
+    if (!prepared || gameScoreboard == null) {
+      throw new IllegalStateException("Game scoreboard is not prepared");
+    }
+    return gameScoreboard;
+  }
+
   public void applyElimination(Player player) {
     participants
         .find(player.getUniqueId())
