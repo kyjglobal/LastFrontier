@@ -55,5 +55,7 @@ downed:
   revive-range-blocks: 2.0
   # Health restored after revival. No post-revive invulnerability is applied. Range: >0.0-1.0.
   revive-health-ratio: 0.30
+  # Fraction of normal movement speed retained while downed. Range: >0.0-1.0.
+  movement-speed-multiplier: 0.20
   # Downed state and revive progress update interval. Range: 1-20 ticks.
   update-ticks: 2

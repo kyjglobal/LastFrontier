@@ -20,18 +20,21 @@ class DownedSettingsTest {
     assertEquals(5, settings.reviveDurationSeconds());
     assertEquals(2.0, settings.reviveRangeBlocks());
     assertEquals(0.30, settings.reviveHealthRatio());
+    assertEquals(0.20, settings.movementSpeedMultiplier());
     assertEquals(2, settings.updateTicks());
   }
 
   @Test
   void rejectsUnsafeValues() {
     assertThrows(
-        IllegalArgumentException.class, () -> new DownedSettings(0, 8, 2.0, 0.30, 2));
+        IllegalArgumentException.class, () -> new DownedSettings(0, 8, 2.0, 0.30, 0.20, 2));
     assertThrows(
-        IllegalArgumentException.class, () -> new DownedSettings(60, 0, 2.0, 0.30, 2));
+        IllegalArgumentException.class, () -> new DownedSettings(60, 0, 2.0, 0.30, 0.20, 2));
     assertThrows(
-        IllegalArgumentException.class, () -> new DownedSettings(60, 8, 0.25, 0.30, 2));
+        IllegalArgumentException.class, () -> new DownedSettings(60, 8, 0.25, 0.30, 0.20, 2));
     assertThrows(
-        IllegalArgumentException.class, () -> new DownedSettings(60, 8, 2.0, 0.0, 2));
+        IllegalArgumentException.class, () -> new DownedSettings(60, 8, 2.0, 0.0, 0.20, 2));
+    assertThrows(
+        IllegalArgumentException.class, () -> new DownedSettings(60, 8, 2.0, 0.30, 0.0, 2));
   }
 }

@@ -17,6 +17,7 @@ import org.plugin.lastfrontier.compass.CompassCoordinator;
 import org.plugin.lastfrontier.compass.CompassListener;
 import org.plugin.lastfrontier.downed.DownedCoordinator;
 import org.plugin.lastfrontier.downed.DownedListener;
+import org.plugin.lastfrontier.downed.DownedPoseControllerFactory;
 import org.plugin.lastfrontier.downed.DownedSettings;
 import org.plugin.lastfrontier.game.GameLifecycle;
 import org.plugin.lastfrontier.game.GameManager;
@@ -100,6 +101,14 @@ public final class LastFrontier extends JavaPlugin {
             Level.SEVERE, "[LF-SHUTDOWN-001] LastFrontier cleanup completed with errors.", exception);
       }
     }
+    if (downedCoordinator != null) {
+      try {
+        downedCoordinator.shutdown();
+      } catch (RuntimeException exception) {
+        getLogger().log(
+            Level.WARNING, "Failed to release the downed pose controller cleanly.", exception);
+      }
+    }
     getLogger().info("LastFrontier disabled. Runtime state has been released.");
   }
 
@@ -124,7 +133,8 @@ public final class LastFrontier extends JavaPlugin {
             participantRegistry,
             matchCoordinator,
             combatCoordinator,
-            taskRegistry);
+            taskRegistry,
+            DownedPoseControllerFactory.create(this));
     uiCoordinator =
         new UiCoordinator(
             this,

@@ -43,6 +43,7 @@ public final class DownedCoordinator implements ActionBarOverrideProvider {
   private final CombatCoordinator combatCoordinator;
   private final GameTaskRegistry taskRegistry;
   private final DownedService service;
+  private final DownedPlayerStateController playerStateController;
   private final DownedUiComposer uiComposer = new DownedUiComposer();
   private final Map<UUID, BossBar> reviveBossBars = new LinkedHashMap<>();
   private final Set<UUID> unavailableReviveBossBars = new HashSet<>();
@@ -55,7 +56,8 @@ public final class DownedCoordinator implements ActionBarOverrideProvider {
       ParticipantRegistry participants,
       MatchCoordinator matchCoordinator,
       CombatCoordinator combatCoordinator,
-      GameTaskRegistry taskRegistry) {
+      GameTaskRegistry taskRegistry,
+      DownedPoseController poseController) {
     this.plugin = Objects.requireNonNull(plugin, "plugin");
     this.settings = Objects.requireNonNull(settings, "settings");
     this.participants = Objects.requireNonNull(participants, "participants");
@@ -63,6 +65,9 @@ public final class DownedCoordinator implements ActionBarOverrideProvider {
     this.combatCoordinator = Objects.requireNonNull(combatCoordinator, "combatCoordinator");
     this.taskRegistry = Objects.requireNonNull(taskRegistry, "taskRegistry");
     this.service = new DownedService(settings);
+    this.playerStateController =
+        new DownedPlayerStateController(
+            plugin, settings, Objects.requireNonNull(poseController, "poseController"));
   }
 
   public void prepareGame() {
@@ -97,7 +102,7 @@ public final class DownedCoordinator implements ActionBarOverrideProvider {
     for (Participant participant : participants.all()) {
       Player player = Bukkit.getPlayer(participant.getUniqueId());
       if (player != null && player.isOnline()) {
-        restorePose(player);
+        restorePlayerState(player);
       }
     }
     service.clear();
@@ -107,6 +112,10 @@ public final class DownedCoordinator implements ActionBarOverrideProvider {
 
   public boolean isDowned(UUID playerId) {
     return prepared && service.isDowned(playerId);
+  }
+
+  public void shutdown() {
+    playerStateController.shutdown();
   }
 
   public boolean handleLethalDamage(Player target, Optional<Player> attacker) {
@@ -172,6 +181,9 @@ public final class DownedCoordinator implements ActionBarOverrideProvider {
 
   public void handleQuit(Player player) {
     cancelReviveFor(player.getUniqueId());
+    if (isDowned(player.getUniqueId())) {
+      restorePlayerState(player);
+    }
   }
 
   public boolean startRevive(Player reviver, Player target) {
@@ -231,7 +243,10 @@ public final class DownedCoordinator implements ActionBarOverrideProvider {
         + settings.bleedoutSeconds()
         + "s, revive="
         + settings.reviveDurationSeconds()
-        + 's';
+        + "s, movement="
+        + Math.round(settings.movementSpeedMultiplier() * 100.0)
+        + "%, pose="
+        + playerStateController.poseImplementationName();
   }
 
   private boolean putDown(Player target, UUID attackerId, boolean applyPlayerState) {
@@ -284,7 +299,7 @@ public final class DownedCoordinator implements ActionBarOverrideProvider {
       service.removeDowned(targetId);
       Player target = Bukkit.getPlayer(targetId);
       if (target != null && target.isOnline()) {
-        restorePose(target);
+        restorePlayerState(target);
       }
     }
     EliminationBatchResult result = matchCoordinator.eliminateAll(targetIds);
@@ -331,8 +346,7 @@ public final class DownedCoordinator implements ActionBarOverrideProvider {
     for (DownedRecord record : service.records()) {
       Player player = Bukkit.getPlayer(record.targetId());
       if (player != null && player.isOnline() && !player.isDead()) {
-        player.setSprinting(false);
-        player.setSwimming(true);
+        playerStateController.refresh(player);
       }
     }
   }
@@ -383,7 +397,7 @@ public final class DownedCoordinator implements ActionBarOverrideProvider {
     participant.setState(ParticipantState.ALIVE);
     Player target = Bukkit.getPlayer(completion.targetId());
     if (target != null && target.isOnline() && !target.isDead()) {
-      restorePose(target);
+      restorePlayerState(target);
       AttributeInstance maximumHealth = target.getAttribute(Attribute.GENERIC_MAX_HEALTH);
       double maximum = maximumHealth == null ? 20.0 : maximumHealth.getValue();
       target.setHealth(Math.max(1.0, maximum * settings.reviveHealthRatio()));
@@ -409,19 +423,11 @@ public final class DownedCoordinator implements ActionBarOverrideProvider {
       double maximum = maximumHealth == null ? 20.0 : maximumHealth.getValue();
       player.setHealth(maximum);
     }
-    player.setSprinting(false);
-    player.setSwimming(true);
+    playerStateController.apply(player);
   }
 
-  private void restorePose(Player player) {
-    try {
-      player.setSwimming(false);
-      player.setSprinting(false);
-    } catch (RuntimeException exception) {
-      plugin
-          .getLogger()
-          .log(Level.WARNING, "Failed to restore downed pose for " + player.getName(), exception);
-    }
+  private void restorePlayerState(Player player) {
+    playerStateController.restore(player);
   }
 
   private void syncReviveBossBars() {

@@ -30,7 +30,7 @@ import org.plugin.lastfrontier.game.GameState;
 /** Handles revive interaction and prevents downed participants from normal actions. */
 public final class DownedListener implements Listener {
 
-  private static final double MAX_CRAWL_BLOCKS_PER_MOVE = 0.08;
+  private static final double JUMP_VERTICAL_DELTA = 0.35;
 
   private final GameManager gameManager;
   private final DownedCoordinator downedCoordinator;
@@ -107,22 +107,16 @@ public final class DownedListener implements Listener {
       return;
     }
     player.setSprinting(false);
-    player.setSwimming(true);
     Location from = event.getFrom();
     if (!from.getWorld().equals(to.getWorld())) {
       return;
     }
-    double dx = to.getX() - from.getX();
-    double dz = to.getZ() - from.getZ();
-    double horizontal = Math.sqrt(dx * dx + dz * dz);
-    if (horizontal <= MAX_CRAWL_BLOCKS_PER_MOVE) {
-      return;
+    double verticalDelta = to.getY() - from.getY();
+    if (verticalDelta > JUMP_VERTICAL_DELTA && player.getVelocity().getY() > 0.2) {
+      Location grounded = to.clone();
+      grounded.setY(from.getY());
+      event.setTo(grounded);
     }
-    double ratio = MAX_CRAWL_BLOCKS_PER_MOVE / horizontal;
-    Location limited = to.clone();
-    limited.setX(from.getX() + dx * ratio);
-    limited.setZ(from.getZ() + dz * ratio);
-    event.setTo(limited);
   }
 
   @EventHandler(priority = EventPriority.HIGHEST)

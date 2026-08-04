@@ -69,6 +69,6 @@ class DownedServiceTest {
   }
 
   private DownedService service() {
-    return new DownedService(new DownedSettings(60, 5, 2.0, 0.30, 2));
+    return new DownedService(new DownedSettings(60, 5, 2.0, 0.30, 0.20, 2));
   }
 }
