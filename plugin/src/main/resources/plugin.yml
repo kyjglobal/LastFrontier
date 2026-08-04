@@ -4,3 +4,12 @@ main: org.plugin.lastfrontier.LastFrontier
 api-version: '1.20'
 description: Core battle royale systems for the LastFrontier server.
 load: POSTWORLD
+commands:
+  lf:
+    description: Controls the LastFrontier game lifecycle.
+    usage: /lf <start|stop|status>
+    permission: lastfrontier.admin
+permissions:
+  lastfrontier.admin:
+    description: Allows control of the LastFrontier game lifecycle.
+    default: op
