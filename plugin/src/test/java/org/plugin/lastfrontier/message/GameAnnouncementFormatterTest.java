@@ -19,7 +19,7 @@ class GameAnnouncementFormatterTest {
             + "( LastFrontier ) "
             + ChatColor.WHITE
             + "( 1188, -978 )"
-            + ChatColor.GRAY
+            + ChatColor.WHITE
             + " 에 보급이 소환되었습니다!",
         message);
   }
@@ -32,7 +32,7 @@ class GameAnnouncementFormatterTest {
     assertEquals(
         ChatColor.RED
             + "( LastFrontier ) "
-            + ChatColor.GRAY
+            + ChatColor.WHITE
             + "자기장이 줄어듭니다!",
         message);
   }
