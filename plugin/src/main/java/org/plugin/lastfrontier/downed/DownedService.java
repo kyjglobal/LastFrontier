@@ -108,6 +108,14 @@ public final class DownedService {
     return (record.remainingTicks() + 19) / 20;
   }
 
+  public double remainingHealthRatio(UUID targetId) {
+    DownedRecord record = downed.get(targetId);
+    if (record == null) {
+      return 0.0;
+    }
+    return record.remainingTicks() / (double) settings.bleedoutTicks();
+  }
+
   public double reviveProgress(UUID playerId) {
     return reviveForPlayer(playerId)
         .map(
@@ -129,7 +137,9 @@ public final class DownedService {
   public DownedTickResult advance() {
     List<UUID> bledOut = new ArrayList<>();
     for (DownedRecord record : new ArrayList<>(downed.values())) {
-      record.advance(settings.updateTicks());
+      if (!revivesByTarget.containsKey(record.targetId())) {
+        record.advance(settings.updateTicks());
+      }
       if (record.remainingTicks() == 0) {
         bledOut.add(record.targetId());
       }

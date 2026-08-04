@@ -336,6 +336,7 @@ public final class DownedCoordinator implements ActionBarOverrideProvider {
     Map<UUID, UUID> rewardIds =
         rewardIds(service.records().stream().map(DownedRecord::targetId).toList());
     DownedTickResult result = service.advance();
+    syncBleedoutHealth();
     if (!result.bledOut().isEmpty()) {
       finalizeEliminations(rewardIds, result.bledOut());
     }
@@ -347,6 +348,21 @@ public final class DownedCoordinator implements ActionBarOverrideProvider {
       Player player = Bukkit.getPlayer(record.targetId());
       if (player != null && player.isOnline() && !player.isDead()) {
         playerStateController.refresh(player);
+      }
+    }
+  }
+
+  private void syncBleedoutHealth() {
+    for (DownedRecord record : service.records()) {
+      Player player = Bukkit.getPlayer(record.targetId());
+      if (player == null || !player.isOnline() || player.isDead()) {
+        continue;
+      }
+      AttributeInstance maximumHealth = player.getAttribute(Attribute.GENERIC_MAX_HEALTH);
+      double maximum = maximumHealth == null ? 20.0 : maximumHealth.getValue();
+      double bleedoutHealth = maximum * service.remainingHealthRatio(record.targetId());
+      if (bleedoutHealth > 0.0 && player.getHealth() > bleedoutHealth) {
+        player.setHealth(bleedoutHealth);
       }
     }
   }
