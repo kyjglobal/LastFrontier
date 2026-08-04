@@ -1,0 +1,37 @@
+# LastFrontier supply drop configuration.
+enabled: true
+initial-delay-seconds: 240
+interval-seconds: 240
+location-attempts: 64
+border-margin: 10.0
+
+# Slots use zero-based chest inventory indexes (0-26).
+items:
+  - slot: 0
+    material: BLAZE_ROD
+    min: 1
+    max: 5
+  - slot: 1
+    material: NETHERITE_INGOT
+    min: 0
+    max: 2
+  - slot: 2
+    material: QUARTZ
+    min: 5
+    max: 10
+  - slot: 3
+    material: GLOWSTONE_DUST
+    min: 5
+    max: 8
+  - slot: 4
+    material: IRON_INGOT
+    min: 64
+    max: 64
+  - slot: 5
+    material: IRON_INGOT
+    min: 32
+    max: 64
+  - slot: 6
+    material: GOLD_INGOT
+    min: 10
+    max: 30

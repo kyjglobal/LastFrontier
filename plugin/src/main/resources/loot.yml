@@ -1,0 +1,30 @@
+# Custom block drops are active only for living game participants while RUNNING.
+block-drops:
+  IRON_ORE:
+    material: IRON_INGOT
+    min: 1
+    max: 5
+  DEEPSLATE_IRON_ORE:
+    material: IRON_INGOT
+    min: 1
+    max: 5
+  GOLD_ORE:
+    material: GOLD_INGOT
+    min: 1
+    max: 5
+  DEEPSLATE_GOLD_ORE:
+    material: GOLD_INGOT
+    min: 1
+    max: 5
+  COPPER_ORE:
+    material: COPPER_INGOT
+    min: 1
+    max: 5
+  DEEPSLATE_COPPER_ORE:
+    material: COPPER_INGOT
+    min: 1
+    max: 5
+  SAND:
+    material: GLASS
+    min: 1
+    max: 1

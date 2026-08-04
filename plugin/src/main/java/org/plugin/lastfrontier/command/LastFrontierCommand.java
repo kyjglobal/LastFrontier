@@ -4,24 +4,32 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.logging.Level;
+import java.util.Optional;
 import org.bukkit.ChatColor;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabCompleter;
+import org.bukkit.entity.Player;
+import org.bukkit.Location;
 import org.plugin.lastfrontier.LastFrontier;
 import org.plugin.lastfrontier.border.BorderCoordinator;
 import org.plugin.lastfrontier.game.GameManager;
 import org.plugin.lastfrontier.game.GameState;
 import org.plugin.lastfrontier.match.MatchCoordinator;
 import org.plugin.lastfrontier.team.TeamCoordinator;
+import org.plugin.lastfrontier.resource.StartingKitService;
+import org.plugin.lastfrontier.resource.SupplyCoordinator;
 import org.plugin.lastfrontier.ui.UiCoordinator;
 
 /** Handles administrator commands for the current battle royale game. */
 public final class LastFrontierCommand implements CommandExecutor, TabCompleter {
 
-  private static final List<String> SUBCOMMANDS = List.of("start", "stop", "status", "border");
+  private static final List<String> SUBCOMMANDS =
+      List.of("start", "stop", "status", "border", "supply", "kit");
   private static final List<String> BORDER_SUBCOMMANDS = List.of("status", "next");
+  private static final List<String> SUPPLY_SUBCOMMANDS = List.of("spawn", "status");
+  private static final List<String> KIT_SUBCOMMANDS = List.of("edit", "give", "status");
 
   private final LastFrontier plugin;
   private final GameManager gameManager;
@@ -29,6 +37,8 @@ public final class LastFrontierCommand implements CommandExecutor, TabCompleter 
   private final BorderCoordinator borderCoordinator;
   private final MatchCoordinator matchCoordinator;
   private final UiCoordinator uiCoordinator;
+  private final SupplyCoordinator supplyCoordinator;
+  private final StartingKitService startingKitService;
 
   public LastFrontierCommand(
       LastFrontier plugin,
@@ -36,13 +46,17 @@ public final class LastFrontierCommand implements CommandExecutor, TabCompleter 
       TeamCoordinator teamCoordinator,
       BorderCoordinator borderCoordinator,
       MatchCoordinator matchCoordinator,
-      UiCoordinator uiCoordinator) {
+      UiCoordinator uiCoordinator,
+      SupplyCoordinator supplyCoordinator,
+      StartingKitService startingKitService) {
     this.plugin = plugin;
     this.gameManager = gameManager;
     this.teamCoordinator = teamCoordinator;
     this.borderCoordinator = borderCoordinator;
     this.matchCoordinator = matchCoordinator;
     this.uiCoordinator = uiCoordinator;
+    this.supplyCoordinator = supplyCoordinator;
+    this.startingKitService = startingKitService;
   }
 
   @Override
@@ -70,6 +84,27 @@ public final class LastFrontierCommand implements CommandExecutor, TabCompleter 
           }
         };
       }
+      if (arguments.length == 2 && arguments[0].equalsIgnoreCase("supply")) {
+        return switch (arguments[1].toLowerCase(Locale.ROOT)) {
+          case "spawn" -> forceSupply(sender);
+          case "status" -> showSupplyStatus(sender);
+          default -> {
+            sendUsage(sender, label);
+            yield true;
+          }
+        };
+      }
+      if (arguments.length == 2 && arguments[0].equalsIgnoreCase("kit")) {
+        return switch (arguments[1].toLowerCase(Locale.ROOT)) {
+          case "edit" -> editKit(sender);
+          case "give" -> giveKit(sender);
+          case "status" -> showKitStatus(sender);
+          default -> {
+            sendUsage(sender, label);
+            yield true;
+          }
+        };
+      }
       sendUsage(sender, label);
       return true;
     } catch (RuntimeException exception) {
@@ -89,6 +124,12 @@ public final class LastFrontierCommand implements CommandExecutor, TabCompleter 
     }
     if (arguments.length == 2 && arguments[0].equalsIgnoreCase("border")) {
       return matching(BORDER_SUBCOMMANDS, arguments[1]);
+    }
+    if (arguments.length == 2 && arguments[0].equalsIgnoreCase("supply")) {
+      return matching(SUPPLY_SUBCOMMANDS, arguments[1]);
+    }
+    if (arguments.length == 2 && arguments[0].equalsIgnoreCase("kit")) {
+      return matching(KIT_SUBCOMMANDS, arguments[1]);
     }
     return List.of();
   }
@@ -111,7 +152,9 @@ public final class LastFrontierCommand implements CommandExecutor, TabCompleter 
             + " | "
             + matchCoordinator.statusSummary()
             + " | "
-            + uiCoordinator.statusSummary());
+            + uiCoordinator.statusSummary()
+            + " | "
+            + supplyCoordinator.statusSummary());
     return true;
   }
 
@@ -141,7 +184,9 @@ public final class LastFrontierCommand implements CommandExecutor, TabCompleter 
             + " | "
             + matchCoordinator.statusSummary()
             + " | "
-            + uiCoordinator.statusSummary());
+            + uiCoordinator.statusSummary()
+            + " | "
+            + supplyCoordinator.statusSummary());
     return true;
   }
 
@@ -164,6 +209,60 @@ public final class LastFrontierCommand implements CommandExecutor, TabCompleter 
     return true;
   }
 
+  private boolean forceSupply(CommandSender sender) {
+    if (gameManager.getState() != GameState.RUNNING) {
+      sender.sendMessage(ChatColor.YELLOW + "보급은 RUNNING 상태에서만 생성할 수 있습니다.");
+      return true;
+    }
+    Optional<Location> location = supplyCoordinator.spawnNow();
+    if (location.isEmpty()) {
+      sender.sendMessage(ChatColor.YELLOW + "안전한 보급 위치를 찾지 못했습니다.");
+      return true;
+    }
+    sender.sendMessage(ChatColor.GREEN + "보급 상자를 생성했습니다.");
+    return true;
+  }
+
+  private boolean showSupplyStatus(CommandSender sender) {
+    sender.sendMessage(ChatColor.AQUA + supplyCoordinator.statusSummary());
+    return true;
+  }
+
+  private boolean editKit(CommandSender sender) {
+    Player player = requireIdlePlayer(sender);
+    if (player != null) {
+      startingKitService.openEditor(player);
+    }
+    return true;
+  }
+
+  private boolean giveKit(CommandSender sender) {
+    Player player = requireIdlePlayer(sender);
+    if (player != null) {
+      startingKitService.give(player);
+      player.sendMessage(ChatColor.GREEN + "저장된 시작 장비를 지급했습니다.");
+    }
+    return true;
+  }
+
+  private boolean showKitStatus(CommandSender sender) {
+    sender.sendMessage(
+        ChatColor.AQUA + "저장된 시작 장비 슬롯: " + startingKitService.itemCount() + "/54");
+    return true;
+  }
+
+  private Player requireIdlePlayer(CommandSender sender) {
+    if (!(sender instanceof Player player)) {
+      sender.sendMessage(ChatColor.YELLOW + "이 명령은 게임 안의 플레이어만 사용할 수 있습니다.");
+      return null;
+    }
+    if (gameManager.getState() != GameState.IDLE) {
+      sender.sendMessage(ChatColor.YELLOW + "시작 장비는 게임이 IDLE일 때만 편집하거나 지급할 수 있습니다.");
+      return null;
+    }
+    return player;
+  }
+
   private List<String> matching(List<String> candidates, String rawPrefix) {
     String prefix = rawPrefix.toLowerCase(Locale.ROOT);
     List<String> matches = new ArrayList<>();
@@ -180,6 +279,6 @@ public final class LastFrontierCommand implements CommandExecutor, TabCompleter 
         ChatColor.YELLOW
             + "사용법: /"
             + label
-            + " <start|stop|status|border <status|next>>");
+            + " <start|stop|status|border <status|next>|supply <spawn|status>|kit <edit|give|status>>");
   }
 }

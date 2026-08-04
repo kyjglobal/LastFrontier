@@ -17,6 +17,14 @@ import org.plugin.lastfrontier.match.MatchListener;
 import org.plugin.lastfrontier.match.MatchSettings;
 import org.plugin.lastfrontier.participant.ParticipantListener;
 import org.plugin.lastfrontier.participant.ParticipantRegistry;
+import org.plugin.lastfrontier.resource.BlockDropListener;
+import org.plugin.lastfrontier.resource.LootSettings;
+import org.plugin.lastfrontier.resource.ResourceConfigurationLoader;
+import org.plugin.lastfrontier.resource.StartingKitListener;
+import org.plugin.lastfrontier.resource.StartingKitRepository;
+import org.plugin.lastfrontier.resource.StartingKitService;
+import org.plugin.lastfrontier.resource.SupplyCoordinator;
+import org.plugin.lastfrontier.resource.SupplySettings;
 import org.plugin.lastfrontier.team.TeamCoordinator;
 import org.plugin.lastfrontier.team.TeamSettings;
 import org.plugin.lastfrontier.ui.UiCoordinator;
@@ -30,10 +38,14 @@ public final class LastFrontier extends JavaPlugin {
   private BorderCoordinator borderCoordinator;
   private MatchCoordinator matchCoordinator;
   private UiCoordinator uiCoordinator;
+  private SupplyCoordinator supplyCoordinator;
+  private StartingKitService startingKitService;
   private TeamSettings teamSettings;
   private BorderSettings borderSettings;
   private MatchSettings matchSettings;
   private UiSettings uiSettings;
+  private SupplySettings supplySettings;
+  private LootSettings lootSettings;
 
   @Override
   public void onEnable() {
@@ -86,6 +98,16 @@ public final class LastFrontier extends JavaPlugin {
             matchCoordinator,
             taskRegistry,
             uiSettings);
+    startingKitService =
+        new StartingKitService(new StartingKitRepository(this));
+    supplyCoordinator =
+        new SupplyCoordinator(
+            this,
+            worldName,
+            supplySettings,
+            borderCoordinator,
+            taskRegistry,
+            new Random());
     GameLifecycle lifecycle =
         new GameLifecycle() {
           @Override
@@ -94,6 +116,14 @@ public final class LastFrontier extends JavaPlugin {
             borderCoordinator.prepareGame();
             BorderPoint initialCenter = borderCoordinator.getInitialCenter();
             teamCoordinator.prepareGame(initialCenter.x(), initialCenter.z());
+            supplyCoordinator.prepareGame();
+            int kitRecipients = startingKitService.giveToInitialParticipants(participantRegistry);
+            getLogger().info(
+                "Granted "
+                    + startingKitService.itemCount()
+                    + " configured starting-kit slots to "
+                    + kitRecipients
+                    + " participants.");
             uiCoordinator.prepareGame();
           }
 
@@ -103,6 +133,7 @@ public final class LastFrontier extends JavaPlugin {
             teamCoordinator.markRunning();
             matchCoordinator.startGame();
             borderCoordinator.startGame();
+            supplyCoordinator.startGame();
             uiCoordinator.startGame();
           }
 
@@ -119,6 +150,15 @@ public final class LastFrontier extends JavaPlugin {
               uiCoordinator.resetGame();
             } catch (RuntimeException exception) {
               failure = exception;
+            }
+            try {
+              supplyCoordinator.resetGame();
+            } catch (RuntimeException exception) {
+              if (failure == null) {
+                failure = exception;
+              } else {
+                failure.addSuppressed(exception);
+              }
             }
             try {
               matchCoordinator.resetGame();
@@ -169,7 +209,9 @@ public final class LastFrontier extends JavaPlugin {
             teamCoordinator,
             borderCoordinator,
             matchCoordinator,
-            uiCoordinator);
+            uiCoordinator,
+            supplyCoordinator,
+            startingKitService);
     command.setExecutor(commandHandler);
     command.setTabCompleter(commandHandler);
     getServer()
@@ -179,6 +221,10 @@ public final class LastFrontier extends JavaPlugin {
         new MatchListener(gameManager, matchCoordinator), this);
     getServer().getPluginManager().registerEvents(
         new UiListener(gameManager, uiCoordinator), this);
+    getServer().getPluginManager().registerEvents(
+        new BlockDropListener(gameManager, participantRegistry, lootSettings, new Random()), this);
+    getServer().getPluginManager().registerEvents(
+        new StartingKitListener(this, startingKitService), this);
   }
 
   private void validateConfiguration() {
@@ -190,5 +236,7 @@ public final class LastFrontier extends JavaPlugin {
     matchSettings = MatchSettings.from(getConfig());
     uiSettings = UiSettings.from(getConfig());
     borderSettings = BorderConfigurationLoader.load(this);
+    supplySettings = ResourceConfigurationLoader.loadSupply(this);
+    lootSettings = ResourceConfigurationLoader.loadLoot(this);
   }
 }
