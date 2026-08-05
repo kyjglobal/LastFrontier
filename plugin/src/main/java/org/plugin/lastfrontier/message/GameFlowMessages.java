@@ -10,11 +10,11 @@ public final class GameFlowMessages {
   private GameFlowMessages() {}
 
   public static String startTitle() {
-    return "마지막까지 살아남으세요!";
+    return "게임이 시작되었습니다";
   }
 
   public static String startSubtitle() {
-    return "게임이 시작되었습니다";
+    return "마지막까지 살아남으세요!";
   }
 
   public static String resultTitle(MatchOutcome outcome) {

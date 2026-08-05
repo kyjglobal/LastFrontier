@@ -10,8 +10,8 @@ class GameFlowMessagesTest {
 
   @Test
   void formatsMatchStartTitle() {
-    assertEquals("마지막까지 살아남으세요!", GameFlowMessages.startTitle());
-    assertEquals("게임이 시작되었습니다", GameFlowMessages.startSubtitle());
+    assertEquals("게임이 시작되었습니다", GameFlowMessages.startTitle());
+    assertEquals("마지막까지 살아남으세요!", GameFlowMessages.startSubtitle());
   }
 
   @Test
