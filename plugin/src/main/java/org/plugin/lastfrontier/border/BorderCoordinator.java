@@ -256,7 +256,7 @@ public final class BorderCoordinator {
             .orElse("next=none");
     return String.format(
         Locale.ROOT,
-        "border=%d/%d %s size=%.1f center=(%.1f,%.1f) remaining=%ds damage=%.3f%%+%.2f%%/quarter wall=%s sync=%s %s",
+        "border=%d/%d %s size=%.1f center=(%.1f,%.1f) remaining=%ds damage=%.3f%%+%.4f%%/quarter wall=%s sync=%s %s",
         status.stageNumber(),
         status.stageCount(),
         status.phase(),

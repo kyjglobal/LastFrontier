@@ -30,7 +30,7 @@ class BorderSettingsTest {
     assertEquals(List.of(1.25, 1.875, 2.5, 3.75, 5.0, 7.5, 12.5),
         settings.stages().stream().map(BorderStage::outsideDamagePercent).toList());
     assertEquals(20, settings.damageIntervalTicks());
-    assertEquals(0.25, settings.distanceDamagePercentPerQuarter());
+    assertEquals(0.0625, settings.distanceDamagePercentPerQuarter());
     assertEquals(true, settings.particleWall().enabled());
     assertEquals(5, settings.particleWall().intervalTicks());
     assertEquals(64.0, settings.particleWall().renderDistance());

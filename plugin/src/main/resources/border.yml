@@ -13,7 +13,7 @@ warning-time-seconds: 15
 # Vanilla distance-based border damage is disabled. Custom damage runs at this interval.
 damage-interval-ticks: 20
 # Each full current-border-size / 4 outside the edge adds this maximum-health percentage.
-distance-damage-percent-per-quarter: 0.25
+distance-damage-percent-per-quarter: 0.0625
 
 # The shrinking combat zone is passable and rendered with electric-blue dust plus white highlights.
 # Only the initial 2500 x 2500 map boundary remains a physical vanilla world border.
