@@ -1,14 +1,34 @@
 package org.plugin.lastfrontier.resource;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.InputStreamReader;
 import java.io.StringReader;
+import java.nio.charset.StandardCharsets;
 import org.bukkit.Material;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
 
 class ResourceSettingsTest {
+
+  @Test
+  void loadsBundledSupplyConfiguration() throws Exception {
+    try (var stream =
+        ResourceSettingsTest.class.getResourceAsStream("/supply.yml")) {
+      SupplySettings settings =
+          SupplySettings.from(
+              YamlConfiguration.loadConfiguration(
+                  new InputStreamReader(stream, StandardCharsets.UTF_8)));
+
+      assertTrue(settings.signal().enabled());
+      assertEquals(30, settings.signal().denseSeconds());
+      assertEquals(180, settings.signal().durationSeconds());
+      assertEquals(28.0, settings.signal().maximumHeight());
+    }
+  }
 
   @Test
   void loadsSupplyScheduleAndItems() {
@@ -28,7 +48,52 @@ class ResourceSettingsTest {
 
     assertEquals(240, settings.intervalSeconds());
     assertEquals(64, settings.locationAttempts());
+    assertEquals(180, settings.signal().durationSeconds());
+    assertEquals(3, settings.signal().layers().size());
     assertEquals(Material.BLAZE_ROD, settings.items().get(0).material());
+  }
+
+  @Test
+  void loadsConfiguredSupplySignalAndSwitchesParticleDensity() {
+    SupplySettings settings =
+        SupplySettings.from(
+            yaml(
+                "enabled: true\n"
+                    + "initial-delay-seconds: 240\n"
+                    + "interval-seconds: 240\n"
+                    + "location-attempts: 64\n"
+                    + "border-margin: 10\n"
+                    + "signal:\n"
+                    + "  dense-seconds: 10\n"
+                    + "  duration-seconds: 20\n"
+                    + "  layers:\n"
+                    + "    - {minimum-height: 0, maximum-height: 8, radius: 1, dense-particles: 12, sparse-particles: 4, red: 200, green: 10, blue: 5}\n"
+                    + "items: []\n"));
+
+    SupplySignalSettings signal = settings.signal();
+    SupplySignalLayer layer = signal.layers().get(0);
+    assertEquals(12, signal.particlesFor(layer, 199L));
+    assertEquals(4, signal.particlesFor(layer, 200L));
+    assertFalse(signal.isExpired(399L));
+    assertTrue(signal.isExpired(400L));
+  }
+
+  @Test
+  void rejectsInvalidSupplySignalValues() {
+    String prefix =
+        "enabled: true\ninitial-delay-seconds: 240\ninterval-seconds: 240\n"
+            + "location-attempts: 64\nborder-margin: 10\n";
+    String invalidDuration =
+        prefix + "signal: {dense-seconds: 31, duration-seconds: 30}\nitems: []\n";
+    String invalidColor =
+        prefix
+            + "signal:\n"
+            + "  layers:\n"
+            + "    - {minimum-height: 0, maximum-height: 8, radius: 1, dense-particles: 12, sparse-particles: 4, red: 300, green: 10, blue: 5}\n"
+            + "items: []\n";
+
+    assertThrows(IllegalArgumentException.class, () -> SupplySettings.from(yaml(invalidDuration)));
+    assertThrows(IllegalArgumentException.class, () -> SupplySettings.from(yaml(invalidColor)));
   }
 
   @Test

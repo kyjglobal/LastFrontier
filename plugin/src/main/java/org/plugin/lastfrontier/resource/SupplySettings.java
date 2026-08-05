@@ -14,6 +14,7 @@ public record SupplySettings(
     int intervalSeconds,
     int locationAttempts,
     double borderMargin,
+    SupplySignalSettings signal,
     List<SupplyLootEntry> items) {
 
   public SupplySettings {
@@ -28,6 +29,9 @@ public record SupplySettings(
     }
     if (!Double.isFinite(borderMargin) || borderMargin < 0.0) {
       throw new IllegalArgumentException("supply border margin must be finite and non-negative");
+    }
+    if (signal == null) {
+      throw new IllegalArgumentException("supply signal settings must not be null");
     }
     items = List.copyOf(items);
     Set<Integer> slots = new HashSet<>();
@@ -47,6 +51,7 @@ public record SupplySettings(
         requiredInteger(configuration, "interval-seconds"),
         requiredInteger(configuration, "location-attempts"),
         requiredNumber(configuration, "border-margin").doubleValue(),
+        SupplySignalSettings.from(configuration),
         items);
   }
 

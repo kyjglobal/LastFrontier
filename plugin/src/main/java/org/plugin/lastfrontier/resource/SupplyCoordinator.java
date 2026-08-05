@@ -25,6 +25,7 @@ import org.plugin.lastfrontier.border.BorderUiState;
 import org.plugin.lastfrontier.border.BorderZone;
 import org.plugin.lastfrontier.game.GameTaskRegistry;
 import org.plugin.lastfrontier.message.GameAnnouncementFormatter;
+import org.plugin.lastfrontier.participant.ParticipantRegistry;
 
 /** Creates configured supply chests on safe terrain and cleans up game-owned blocks. */
 public final class SupplyCoordinator {
@@ -38,6 +39,7 @@ public final class SupplyCoordinator {
   private final SupplyLocationPlanner locationPlanner = new SupplyLocationPlanner();
   private final SupplyLootGenerator lootGenerator = new SupplyLootGenerator();
   private final NamespacedKey supplyMarker;
+  private final SupplySignalCoordinator signalCoordinator;
   private final List<Location> createdSupplies = new ArrayList<>();
   private Location lastLocation;
   private List<SupplyRoll> lastRolls = List.of();
@@ -51,6 +53,7 @@ public final class SupplyCoordinator {
       SupplySettings settings,
       BorderCoordinator borderCoordinator,
       GameTaskRegistry taskRegistry,
+      ParticipantRegistry participants,
       Random random) {
     this.plugin = Objects.requireNonNull(plugin, "plugin");
     this.worldName = Objects.requireNonNull(worldName, "worldName");
@@ -59,6 +62,9 @@ public final class SupplyCoordinator {
     this.taskRegistry = Objects.requireNonNull(taskRegistry, "taskRegistry");
     this.random = Objects.requireNonNull(random, "random");
     this.supplyMarker = new NamespacedKey(plugin, "supply_chest");
+    this.signalCoordinator =
+        new SupplySignalCoordinator(
+            plugin, settings.signal(), taskRegistry, participants, supplyMarker);
   }
 
   public void prepareGame() {
@@ -109,6 +115,16 @@ public final class SupplyCoordinator {
         createdSupplies.add(location.clone());
         lastLocation = location.clone();
         lastRolls = rolls;
+        try {
+          signalCoordinator.start(location);
+        } catch (RuntimeException exception) {
+          plugin
+              .getLogger()
+              .log(
+                  Level.WARNING,
+                  "Supply chest was created, but its smoke signal could not start.",
+                  exception);
+        }
         Bukkit.broadcastMessage(
             GameAnnouncementFormatter.supplySpawned(
                 location.getBlockX(), location.getBlockZ()));
@@ -126,11 +142,20 @@ public final class SupplyCoordinator {
 
   public void resetGame() {
     RuntimeException failure = null;
+    try {
+      signalCoordinator.reset();
+    } catch (RuntimeException exception) {
+      failure = exception;
+    }
     if (ticker != null) {
       try {
         ticker.cancel();
       } catch (RuntimeException exception) {
-        failure = exception;
+        if (failure == null) {
+          failure = exception;
+        } else {
+          failure.addSuppressed(exception);
+        }
       }
     }
     for (Location location : new ArrayList<>(createdSupplies)) {
@@ -182,6 +207,8 @@ public final class SupplyCoordinator {
         + settings.intervalSeconds()
         + "s, created="
         + createdSupplies.size()
+        + ", signals="
+        + signalCoordinator.activeCount()
         + ", last="
         + last
         + ", loot="

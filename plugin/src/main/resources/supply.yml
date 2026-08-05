@@ -5,6 +5,49 @@ interval-seconds: 240
 location-attempts: 64
 border-margin: 10.0
 
+# PUBG-style red smoke signal shown after a supply chest is safely created.
+signal:
+  enabled: true
+  interval-ticks: 5
+  dense-seconds: 30
+  duration-seconds: 180
+  render-distance: 192.0
+  wind-strength: 2.0
+  dust-size: 3.0
+  smoke-interval-ticks: 20
+  smoke-particles: 1
+  stop-when-empty: true
+  burst-particles: 60
+  burst-radius: 2.5
+  spawn-sound: ENTITY_FIREWORK_ROCKET_LARGE_BLAST
+  sound-volume: 0.8
+  sound-pitch: 0.8
+  layers:
+    - minimum-height: 0.0
+      maximum-height: 6.0
+      radius: 0.6
+      dense-particles: 14
+      sparse-particles: 7
+      red: 190
+      green: 15
+      blue: 15
+    - minimum-height: 6.0
+      maximum-height: 16.0
+      radius: 1.5
+      dense-particles: 18
+      sparse-particles: 9
+      red: 230
+      green: 35
+      blue: 25
+    - minimum-height: 16.0
+      maximum-height: 28.0
+      radius: 3.0
+      dense-particles: 22
+      sparse-particles: 11
+      red: 130
+      green: 0
+      blue: 0
+
 # Slots use zero-based chest inventory indexes (0-26).
 items:
   - slot: 0

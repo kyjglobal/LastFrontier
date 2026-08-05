@@ -180,6 +180,7 @@ public final class LastFrontier extends JavaPlugin {
             supplySettings,
             borderCoordinator,
             taskRegistry,
+            participantRegistry,
             new Random());
     compassCoordinator =
         new CompassCoordinator(
