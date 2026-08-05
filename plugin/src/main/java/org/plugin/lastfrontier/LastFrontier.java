@@ -54,6 +54,7 @@ import org.plugin.lastfrontier.ui.UiCoordinator;
 import org.plugin.lastfrontier.ui.UiListener;
 import org.plugin.lastfrontier.ui.UiSettings;
 import org.plugin.lastfrontier.world.MatchRegion;
+import org.plugin.lastfrontier.world.MatchPortalListener;
 import org.plugin.lastfrontier.world.MatchWorldCoordinator;
 import org.plugin.lastfrontier.world.WorldRotationSettings;
 import org.plugin.lastfrontier.world.WorldRoutingListener;
@@ -347,6 +348,10 @@ public final class LastFrontier extends JavaPlugin {
     getServer()
         .getPluginManager()
         .registerEvents(new LobbyProtectionListener(matchWorldCoordinator), this);
+    getServer()
+        .getPluginManager()
+        .registerEvents(
+            new MatchPortalListener(gameManager, matchWorldCoordinator.matchWorldName()), this);
     getServer().getPluginManager().registerEvents(
         new MatchListener(gameManager, matchCoordinator, combatCoordinator, downedCoordinator), this);
     getServer().getPluginManager().registerEvents(
