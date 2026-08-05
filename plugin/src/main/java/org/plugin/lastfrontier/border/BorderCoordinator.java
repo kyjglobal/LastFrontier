@@ -35,6 +35,7 @@ public final class BorderCoordinator {
   private final Random random;
   private final BorderPlanner planner = new BorderPlanner();
   private final BorderDamageModel damageModel = new BorderDamageModel();
+  private final BorderParticleRenderer particleRenderer;
   private final BorderClientStateFactory clientStateFactory = new BorderClientStateFactory();
   private final BorderClientSynchronizer clientSynchronizer;
   private final ManagedEnvironmentalDamageApplier damageApplier =
@@ -44,6 +45,7 @@ public final class BorderCoordinator {
   private BorderRuntime runtime;
   private BorderTicker ticker;
   private BorderDamageTicker damageTicker;
+  private BorderParticleTicker particleTicker;
   private Runnable stageChangeListener = () -> {};
   private boolean prepared;
 
@@ -61,6 +63,7 @@ public final class BorderCoordinator {
     this.taskRegistry = Objects.requireNonNull(taskRegistry, "taskRegistry");
     this.participants = Objects.requireNonNull(participants, "participants");
     this.random = Objects.requireNonNull(random, "random");
+    this.particleRenderer = new BorderParticleRenderer(settings.particleWall());
     this.clientSynchronizer = BorderClientSynchronizerFactory.create(plugin);
   }
 
@@ -111,8 +114,21 @@ public final class BorderCoordinator {
       newDamageTicker.cancel();
       throw exception;
     }
+    if (settings.particleWall().enabled()) {
+      BorderParticleTicker newParticleTicker = new BorderParticleTicker();
+      particleTicker = newParticleTicker;
+      taskRegistry.register(newParticleTicker);
+      try {
+        newParticleTicker.schedule();
+      } catch (RuntimeException exception) {
+        newParticleTicker.cancel();
+        newDamageTicker.cancel();
+        throw exception;
+      }
+    }
     if (runtime.snapshot().isComplete()) {
-      logger.info("World border plan has a single stage; outside damage remains active.");
+      logger.info(
+          "World border plan has a single stage; outside damage and particle rendering remain active.");
       return;
     }
     if (ticker != null) {
@@ -125,6 +141,9 @@ public final class BorderCoordinator {
       newTicker.schedule();
     } catch (RuntimeException exception) {
       newTicker.cancel();
+      if (particleTicker != null) {
+        particleTicker.cancel();
+      }
       newDamageTicker.cancel();
       throw exception;
     }
@@ -138,11 +157,7 @@ public final class BorderCoordinator {
       return false;
     }
     BorderUpdate update = forced.get();
-    WorldBorder border = world.getWorldBorder();
-    border.setCenter(update.center().x(), update.center().z());
-    border.setSize(update.currentSize());
     logger.info("World border was forced to the next stage. " + statusSummary());
-    synchronizeParticipants();
     notifyStageChanged();
     if (update.isComplete() && ticker != null) {
       ticker.cancel();
@@ -171,6 +186,17 @@ public final class BorderCoordinator {
         }
       }
     }
+    if (particleTicker != null) {
+      try {
+        particleTicker.cancel();
+      } catch (RuntimeException exception) {
+        if (failure == null) {
+          failure = exception;
+        } else {
+          failure.addSuppressed(exception);
+        }
+      }
+    }
     if (prepared && world != null && originalBorder != null) {
       try {
         originalBorder.restore(world.getWorldBorder());
@@ -185,6 +211,7 @@ public final class BorderCoordinator {
 
     ticker = null;
     damageTicker = null;
+    particleTicker = null;
     runtime = null;
     originalBorder = null;
     world = null;
@@ -229,7 +256,7 @@ public final class BorderCoordinator {
             .orElse("next=none");
     return String.format(
         Locale.ROOT,
-        "border=%d/%d %s size=%.1f center=(%.1f,%.1f) remaining=%ds damage=%.3f%%+%.2f%%/quarter sync=%s %s",
+        "border=%d/%d %s size=%.1f center=(%.1f,%.1f) remaining=%ds damage=%.3f%%+%.2f%%/quarter wall=%s sync=%s %s",
         status.stageNumber(),
         status.stageCount(),
         status.phase(),
@@ -239,6 +266,7 @@ public final class BorderCoordinator {
         remainingSeconds,
         damageStage(status).outsideDamagePercent(),
         settings.distanceDamagePercentPerQuarter(),
+        settings.particleWall().enabled() ? "particles" : "off",
         clientSynchronizer.implementationName(),
         next);
   }
@@ -310,13 +338,7 @@ public final class BorderCoordinator {
 
   private boolean tickBorder() {
     BorderUpdate update = runtime.tick();
-    WorldBorder border = world.getWorldBorder();
     if (update.transitionStarted()) {
-      if (update.transitionSeconds() == 0) {
-        border.setSize(update.transitionTargetSize());
-      } else {
-        border.setSize(update.transitionTargetSize(), update.transitionSeconds());
-      }
       Bukkit.broadcastMessage(GameAnnouncementFormatter.borderShrinking());
       logger.info(
           "World border transition started toward size "
@@ -325,16 +347,9 @@ public final class BorderCoordinator {
               + update.transitionSeconds()
               + " seconds.");
     }
-    if (update.phase() == BorderPhase.SHRINKING || update.stageChanged()) {
-      border.setCenter(update.center().x(), update.center().z());
-    }
     if (update.stageChanged()) {
-      border.setSize(update.currentSize());
       logger.info("World border entered stage " + update.stageNumber() + ". " + statusSummary());
       notifyStageChanged();
-    }
-    if (update.transitionStarted() || update.stageChanged()) {
-      synchronizeParticipants();
     }
     if (update.isComplete()) {
       logger.info("World border reached its final stage. Automatic progression stopped.");
@@ -356,7 +371,7 @@ public final class BorderCoordinator {
       return;
     }
     try {
-      clientSynchronizer.synchronize(player, clientStateFactory.create(runtime, settings));
+      clientSynchronizer.synchronize(player, clientStateFactory.create(world.getWorldBorder()));
     } catch (RuntimeException exception) {
       logger.log(
           Level.WARNING,
@@ -399,6 +414,26 @@ public final class BorderCoordinator {
               outsideDistance);
       damageApplier.apply(
           player, damage, ManagedEnvironmentalDamageEvent.Source.BORDER);
+    }
+  }
+
+  private void tickParticles() {
+    BorderUpdate update = runtime.snapshot();
+    BorderZone zone = new BorderZone(update.center(), update.currentSize());
+    for (Participant participant : participants.all()) {
+      if (!participant.isConnected()
+          || (participant.getState() != ParticipantState.ALIVE
+              && participant.getState() != ParticipantState.DOWNED)) {
+        continue;
+      }
+      Player player = Bukkit.getPlayer(participant.getUniqueId());
+      if (player == null
+          || !player.isOnline()
+          || player.isDead()
+          || !player.getWorld().equals(world)) {
+        continue;
+      }
+      particleRenderer.render(player, zone);
     }
   }
 
@@ -501,6 +536,50 @@ public final class BorderCoordinator {
       taskRegistry.unregister(this);
       if (damageTicker == this) {
         damageTicker = null;
+      }
+    }
+  }
+
+  private final class BorderParticleTicker implements Runnable, CancellableTask {
+
+    private BukkitTask task;
+    private boolean cancelled;
+
+    void schedule() {
+      task =
+          Bukkit.getScheduler()
+              .runTaskTimer(
+                  plugin,
+                  this,
+                  1L,
+                  settings.particleWall().intervalTicks());
+    }
+
+    @Override
+    public void run() {
+      try {
+        tickParticles();
+      } catch (RuntimeException exception) {
+        cancel();
+        logger.log(
+            Level.SEVERE,
+            "World border particle timer stopped after an unexpected error.",
+            exception);
+      }
+    }
+
+    @Override
+    public void cancel() {
+      if (cancelled) {
+        return;
+      }
+      cancelled = true;
+      if (task != null) {
+        task.cancel();
+      }
+      taskRegistry.unregister(this);
+      if (particleTicker == this) {
+        particleTicker = null;
       }
     }
   }

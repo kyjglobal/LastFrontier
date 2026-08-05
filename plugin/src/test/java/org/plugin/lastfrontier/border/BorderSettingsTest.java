@@ -31,6 +31,10 @@ class BorderSettingsTest {
         settings.stages().stream().map(BorderStage::outsideDamagePercent).toList());
     assertEquals(20, settings.damageIntervalTicks());
     assertEquals(0.25, settings.distanceDamagePercentPerQuarter());
+    assertEquals(true, settings.particleWall().enabled());
+    assertEquals(10, settings.particleWall().intervalTicks());
+    assertEquals(48.0, settings.particleWall().renderDistance());
+    assertEquals(32.0, settings.particleWall().wallHeight());
   }
 
   @Test
@@ -67,6 +71,7 @@ class BorderSettingsTest {
     assertEquals(20, settings.warningTimeSeconds());
     assertEquals(10, settings.damageIntervalTicks());
     assertEquals(0.5, settings.distanceDamagePercentPerQuarter());
+    assertEquals(BorderParticleSettings.DEFAULTS, settings.particleWall());
     assertEquals(
         List.of(new BorderStage(2500, 500, 143, 1.5), new BorderStage(10, 0, 0, 20)),
         settings.stages());
@@ -84,6 +89,29 @@ class BorderSettingsTest {
     assertThrows(
         IllegalArgumentException.class,
         () -> new BorderSettings(0, 0, 0, 0, 5, 15, 0, 0.25, stages));
+  }
+
+  @Test
+  void invalidParticleWallValuesAreRejected() {
+    YamlConfiguration yaml =
+        YamlConfiguration.loadConfiguration(
+            new StringReader(
+                """
+                initial-center: {min-x: 0, max-x: 0, min-z: 0, max-z: 0}
+                warning-distance: 5
+                warning-time-seconds: 15
+                damage-interval-ticks: 20
+                distance-damage-percent-per-quarter: 0.25
+                particle-wall:
+                  interval-ticks: 0
+                stages:
+                  - size: 100
+                    wait-seconds: 0
+                    shrink-seconds: 0
+                    outside-damage-percent: 1
+                """));
+
+    assertThrows(IllegalArgumentException.class, () -> BorderSettings.from(yaml));
   }
 
   @Test

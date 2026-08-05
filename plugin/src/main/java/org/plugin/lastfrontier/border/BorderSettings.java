@@ -15,6 +15,7 @@ public record BorderSettings(
     int warningTimeSeconds,
     int damageIntervalTicks,
     double distanceDamagePercentPerQuarter,
+    BorderParticleSettings particleWall,
     List<BorderStage> stages) {
 
   public BorderSettings {
@@ -36,6 +37,9 @@ public record BorderSettings(
       throw new IllegalArgumentException(
           "border distance-damage-percent-per-quarter must be between 0 and 100");
     }
+    if (particleWall == null) {
+      throw new IllegalArgumentException("border particle-wall settings must not be null");
+    }
     stages = List.copyOf(stages);
     if (stages.isEmpty()) {
       throw new IllegalArgumentException("border stages must not be empty");
@@ -50,6 +54,30 @@ public record BorderSettings(
         throw new IllegalArgumentException("border stage sizes must be strictly decreasing");
       }
     }
+  }
+
+  /** Compatibility constructor for pure tests and callers that use the visual defaults. */
+  public BorderSettings(
+      double minCenterX,
+      double maxCenterX,
+      double minCenterZ,
+      double maxCenterZ,
+      int warningDistance,
+      int warningTimeSeconds,
+      int damageIntervalTicks,
+      double distanceDamagePercentPerQuarter,
+      List<BorderStage> stages) {
+    this(
+        minCenterX,
+        maxCenterX,
+        minCenterZ,
+        maxCenterZ,
+        warningDistance,
+        warningTimeSeconds,
+        damageIntervalTicks,
+        distanceDamagePercentPerQuarter,
+        BorderParticleSettings.DEFAULTS,
+        stages);
   }
 
   public static BorderSettings from(YamlConfiguration configuration) {
@@ -71,6 +99,7 @@ public record BorderSettings(
         requiredInteger(configuration, "warning-time-seconds"),
         requiredInteger(configuration, "damage-interval-ticks"),
         requiredNumber(configuration, "distance-damage-percent-per-quarter").doubleValue(),
+        BorderParticleSettings.from(configuration),
         stages);
   }
 

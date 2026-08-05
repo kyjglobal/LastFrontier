@@ -1,6 +1,7 @@
 package org.plugin.lastfrontier.border;
 
 import java.util.Objects;
+import org.bukkit.WorldBorder;
 
 /** Converts the pure border runtime into the complete packet payload. */
 final class BorderClientStateFactory {
@@ -30,5 +31,18 @@ final class BorderClientStateFactory {
         ABSOLUTE_MAXIMUM_SIZE,
         settings.warningDistance(),
         settings.warningTimeSeconds());
+  }
+
+  BorderClientState create(WorldBorder border) {
+    Objects.requireNonNull(border, "border");
+    return new BorderClientState(
+        border.getCenter().getX(),
+        border.getCenter().getZ(),
+        border.getSize(),
+        border.getSize(),
+        0L,
+        ABSOLUTE_MAXIMUM_SIZE,
+        border.getWarningDistance(),
+        border.getWarningTime());
   }
 }
