@@ -15,6 +15,7 @@ import org.bukkit.World;
 import org.bukkit.WorldCreator;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
+import org.plugin.lastfrontier.participant.ParticipantGameModePolicy;
 
 /** Owns the permanent lobby world and the disposable, region-rotated match world. */
 public final class MatchWorldCoordinator {
@@ -131,6 +132,12 @@ public final class MatchWorldCoordinator {
     if (!player.teleport(spawn)) {
       throw new IllegalStateException("Failed to teleport " + player.getName() + " to the lobby");
     }
+    applyLobbyGameMode(player);
+  }
+
+  public void applyLobbyGameMode(Player player) {
+    Objects.requireNonNull(player, "player");
+    player.setGameMode(ParticipantGameModePolicy.lobbyMode());
   }
 
   public Location lobbySpawn() {

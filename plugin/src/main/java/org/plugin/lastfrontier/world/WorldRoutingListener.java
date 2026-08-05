@@ -30,6 +30,7 @@ public final class WorldRoutingListener implements Listener {
   public void onPlayerRespawn(PlayerRespawnEvent event) {
     if (!gameManager.getState().isActive()) {
       event.setRespawnLocation(worlds.lobbySpawn());
+      worlds.applyLobbyGameMode(event.getPlayer());
     }
   }
 }

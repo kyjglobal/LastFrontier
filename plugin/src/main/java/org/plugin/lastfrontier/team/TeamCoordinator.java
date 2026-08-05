@@ -13,7 +13,6 @@ import java.util.logging.Logger;
 import java.util.stream.Collectors;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
-import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
@@ -23,6 +22,7 @@ import org.bukkit.scoreboard.ScoreboardManager;
 import org.bukkit.scoreboard.Team;
 import org.bukkit.util.Vector;
 import org.plugin.lastfrontier.participant.Participant;
+import org.plugin.lastfrontier.participant.ParticipantGameModePolicy;
 import org.plugin.lastfrontier.participant.ParticipantRegistry;
 import org.plugin.lastfrontier.participant.ParticipantState;
 import org.plugin.lastfrontier.participant.PlayerSnapshot;
@@ -127,6 +127,12 @@ public final class TeamCoordinator {
   }
 
   public void markRunning() {
+    for (Participant participant : participants.all()) {
+      Player player = Bukkit.getPlayer(participant.getUniqueId());
+      if (player != null && player.isOnline()) {
+        player.setGameMode(ParticipantGameModePolicy.matchMode(participant.getState()));
+      }
+    }
     logger.info("Participant and team runtime is active. " + rosterSummary());
   }
 
@@ -219,7 +225,7 @@ public final class TeamCoordinator {
     player.setFireTicks(0);
     player.setFallDistance(0.0F);
     player.setVelocity(new Vector());
-    player.setGameMode(GameMode.SPECTATOR);
+    player.setGameMode(ParticipantGameModePolicy.matchMode(ParticipantState.ELIMINATED));
     if (gameScoreboard != null) {
       player.setScoreboard(gameScoreboard);
     }
@@ -317,6 +323,8 @@ public final class TeamCoordinator {
     if (participant.getState() == ParticipantState.SPECTATING
         || participant.getState() == ParticipantState.ELIMINATED) {
       applyEliminatedPlayerState(player);
+    } else {
+      player.setGameMode(ParticipantGameModePolicy.matchMode(participant.getState()));
     }
     player.sendMessage(ChatColor.AQUA + "기존 참가자 상태와 팀이 복구되었습니다.");
   }
@@ -325,7 +333,7 @@ public final class TeamCoordinator {
     snapshots.put(player.getUniqueId(), PlayerSnapshot.capture(player));
     participants.registerSpectator(player.getUniqueId(), player.getName());
     player.setScoreboard(gameScoreboard);
-    player.setGameMode(GameMode.SPECTATOR);
+    player.setGameMode(ParticipantGameModePolicy.matchMode(ParticipantState.SPECTATING));
     player.sendMessage(ChatColor.YELLOW + "진행 중인 게임에는 관전자로 참가합니다.");
   }
 

@@ -332,6 +332,7 @@ public final class LastFrontier extends JavaPlugin {
         this);
     getServer().getPluginManager().registerEvents(
         new StartingKitListener(this, startingKitService), this);
+    matchWorldCoordinator.returnOnlinePlayersToLobby();
   }
 
   private void validateConfiguration() {
