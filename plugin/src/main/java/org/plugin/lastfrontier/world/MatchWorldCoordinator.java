@@ -161,6 +161,9 @@ public final class MatchWorldCoordinator {
   public void applyLobbyGameMode(Player player) {
     Objects.requireNonNull(player, "player");
     player.setGameMode(ParticipantGameModePolicy.lobbyMode());
+    player.setFoodLevel(20);
+    player.setSaturation(5.0F);
+    player.setExhaustion(0.0F);
   }
 
   public Location lobbySpawn() {

@@ -35,6 +35,7 @@ import org.plugin.lastfrontier.loot.LootCrateListener;
 import org.plugin.lastfrontier.lobby.LobbyCoordinator;
 import org.plugin.lastfrontier.lobby.LobbyListener;
 import org.plugin.lastfrontier.lobby.LobbyMenu;
+import org.plugin.lastfrontier.lobby.LobbyProtectionListener;
 import org.plugin.lastfrontier.lobby.LobbyReadyStation;
 import org.plugin.lastfrontier.lobby.MatchPlan;
 import org.plugin.lastfrontier.participant.ParticipantListener;
@@ -343,6 +344,9 @@ public final class LastFrontier extends JavaPlugin {
     getServer().getPluginManager().registerEvents(new LobbyListener(gameManager, lobbyCoordinator), this);
     getServer().getPluginManager().registerEvents(lobbyMenu, this);
     getServer().getPluginManager().registerEvents(lobbyReadyStation, this);
+    getServer()
+        .getPluginManager()
+        .registerEvents(new LobbyProtectionListener(matchWorldCoordinator), this);
     getServer().getPluginManager().registerEvents(
         new MatchListener(gameManager, matchCoordinator, combatCoordinator, downedCoordinator), this);
     getServer().getPluginManager().registerEvents(
