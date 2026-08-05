@@ -62,4 +62,19 @@ class GameAnnouncementFormatterTest {
         "( LastFrontier ) 추적할 보급상자가 없습니다!",
         ChatColor.stripColor(GameAnnouncementFormatter.compassSupplyUnavailable()));
   }
+
+  @Test
+  void formatsLobbyReturnCountdown() {
+    String message = GameAnnouncementFormatter.lobbyReturnCountdown(10);
+
+    assertEquals(
+        "( LastFrontier ) 10초 후 로비로 돌아갑니다.",
+        ChatColor.stripColor(message));
+    assertEquals(
+        ChatColor.RED
+            + "( LastFrontier ) "
+            + ChatColor.WHITE
+            + "10초 후 로비로 돌아갑니다.",
+        message);
+  }
 }

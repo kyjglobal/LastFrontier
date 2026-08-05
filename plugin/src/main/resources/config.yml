@@ -3,7 +3,7 @@ settings:
 
 lobby:
   # All ready participants automatically start this countdown. Range: 3-60 seconds.
-  countdown-seconds: 10
+  countdown-seconds: 5
   ready-station:
     # On first boot the station is created beside the lobby spawn and these coordinates are saved.
     configured: false

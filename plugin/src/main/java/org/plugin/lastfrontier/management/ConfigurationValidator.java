@@ -15,6 +15,7 @@ public final class ConfigurationValidator {
     requireNumber(configuration, "worlds.match.region-size");
     requireInteger(configuration, "worlds.match.region-spacing");
     requireInteger(configuration, "worlds.match.matches-before-reset");
+    requireInteger(configuration, "lobby.countdown-seconds");
     requireInteger(configuration, "game.end-delay-seconds");
     requireInteger(configuration, "game.min-players");
     requireInteger(configuration, "game.max-players");

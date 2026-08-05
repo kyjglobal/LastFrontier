@@ -24,6 +24,7 @@ import org.plugin.lastfrontier.game.GameTaskRegistry;
 import org.plugin.lastfrontier.match.MatchCoordinator;
 import org.plugin.lastfrontier.match.MatchOutcome;
 import org.plugin.lastfrontier.match.MatchOutcomeType;
+import org.plugin.lastfrontier.message.GameFlowMessages;
 import org.plugin.lastfrontier.participant.Participant;
 import org.plugin.lastfrontier.participant.ParticipantRegistry;
 import org.plugin.lastfrontier.participant.ParticipantState;
@@ -38,6 +39,10 @@ public final class UiCoordinator {
   private static final int DANGER_TITLE_FADE_IN_TICKS = 0;
   private static final int DANGER_TITLE_STAY_TICKS = 20;
   private static final int DANGER_TITLE_FADE_OUT_TICKS = 5;
+  private static final int FLOW_TITLE_FADE_IN_TICKS = 10;
+  private static final int START_TITLE_STAY_TICKS = 60;
+  private static final int RESULT_TITLE_STAY_TICKS = 180;
+  private static final int FLOW_TITLE_FADE_OUT_TICKS = 10;
 
   private final JavaPlugin plugin;
   private final BorderCoordinator borderCoordinator;
@@ -115,6 +120,7 @@ public final class UiCoordinator {
     displayedResult = null;
     uiElapsedTicks = 0L;
     refreshSafely();
+    showStartTitle();
     if (!settings.anyEnabled()) {
       return;
     }
@@ -133,24 +139,42 @@ public final class UiCoordinator {
   public void showResult(MatchOutcome outcome) {
     displayedResult = Objects.requireNonNull(outcome, "outcome");
     refreshSafely();
-    if (!settings.actionBarEnabled()) {
-      return;
-    }
     String title =
-        outcome.type() == MatchOutcomeType.VICTORY
-            ? ChatColor.GOLD.toString() + outcome.winningTeamId() + "팀 승리!"
-            : ChatColor.YELLOW + "무승부";
-    String subtitle =
-        ChatColor.GRAY.toString()
-            + matchCoordinator.getEndDelaySeconds()
-            + "초 후 게임을 종료합니다";
+        (outcome.type() == MatchOutcomeType.VICTORY ? ChatColor.GOLD : ChatColor.YELLOW)
+            + GameFlowMessages.resultTitle(outcome);
+    String subtitle = ChatColor.GRAY + GameFlowMessages.resultSubtitle();
     for (Participant participant : participants.all()) {
       Player player = Bukkit.getPlayer(participant.getUniqueId());
       if (player != null && player.isOnline()) {
         try {
-          player.sendTitle(title, subtitle, 10, 60, 10);
+          player.sendTitle(
+              title,
+              subtitle,
+              FLOW_TITLE_FADE_IN_TICKS,
+              RESULT_TITLE_STAY_TICKS,
+              FLOW_TITLE_FADE_OUT_TICKS);
         } catch (RuntimeException exception) {
           logPlayerFailure(player, "result title", exception);
+        }
+      }
+    }
+  }
+
+  private void showStartTitle() {
+    String title = ChatColor.RED + GameFlowMessages.startTitle();
+    String subtitle = ChatColor.GOLD + GameFlowMessages.startSubtitle();
+    for (Participant participant : participants.all()) {
+      Player player = Bukkit.getPlayer(participant.getUniqueId());
+      if (player != null && player.isOnline()) {
+        try {
+          player.sendTitle(
+              title,
+              subtitle,
+              FLOW_TITLE_FADE_IN_TICKS,
+              START_TITLE_STAY_TICKS,
+              FLOW_TITLE_FADE_OUT_TICKS);
+        } catch (RuntimeException exception) {
+          logPlayerFailure(player, "start title", exception);
         }
       }
     }

@@ -65,7 +65,7 @@ public final class GameUiComposer {
             ? outcome.winningTeamId() + "팀 승리"
             : "무승부";
     UiMessage actionBar =
-        UiMessage.of(gold(result + " | " + Math.max(0, endDelaySeconds) + "초 후 게임 종료"));
+        UiMessage.of(gold(result + " | " + Math.max(0, endDelaySeconds) + "초 후 로비 복귀"));
     return new UiFrame(
         actionBar,
         Optional.empty(),

@@ -13,6 +13,8 @@ import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitTask;
 import org.plugin.lastfrontier.game.GameManager;
 import org.plugin.lastfrontier.game.GameTaskRegistry;
+import org.plugin.lastfrontier.message.GameAnnouncementFormatter;
+import org.plugin.lastfrontier.message.GameFlowMessages;
 import org.plugin.lastfrontier.participant.ParticipantRegistry;
 import org.plugin.lastfrontier.participant.ParticipantState;
 import org.plugin.lastfrontier.team.TeamCoordinator;
@@ -186,44 +188,59 @@ public final class MatchCoordinator {
           Level.WARNING, "Result UI failed without interrupting match shutdown.", exception);
     }
 
-    String resultMessage =
-        outcome.type() == MatchOutcomeType.VICTORY
-            ? outcome.winningTeamId() + "팀이 최종 승리했습니다!"
-            : "생존 팀이 없어 무승부로 종료됩니다.";
-    Bukkit.broadcastMessage(ChatColor.GOLD + "[LastFrontier] " + resultMessage);
     Bukkit.broadcastMessage(
-        ChatColor.YELLOW
-            + "[LastFrontier] "
-            + settings.endDelaySeconds()
-            + "초 후 게임 상태를 복구합니다.");
+        ChatColor.GOLD + "[LastFrontier] " + GameFlowMessages.resultTitle(outcome));
+    int endDelaySeconds = settings.endDelaySeconds();
+    if (endDelaySeconds > 0) {
+      Bukkit.broadcastMessage(GameAnnouncementFormatter.lobbyReturnCountdown(endDelaySeconds));
+    }
 
     RegisteredBukkitTask registeredTask = new RegisteredBukkitTask();
     endingTask = taskRegistry.register(registeredTask);
-    long delayTicks = Math.max(1L, settings.endDelaySeconds() * 20L);
     try {
-      BukkitTask bukkitTask =
-          Bukkit.getScheduler()
-              .runTaskLater(
-                  plugin,
-                  () -> {
-                    taskRegistry.unregister(registeredTask);
-                    if (endingTask == registeredTask) {
-                      endingTask = null;
-                    }
-                    try {
-                      gameManager.stopGame();
-                    } catch (RuntimeException exception) {
-                      plugin
-                          .getLogger()
-                          .log(Level.SEVERE, "Failed to stop and restore the finished game.", exception);
-                    }
-                  },
-                  delayTicks);
+      BukkitTask bukkitTask;
+      if (endDelaySeconds <= 0) {
+        bukkitTask =
+            Bukkit.getScheduler()
+                .runTask(plugin, () -> finishGameAfterCountdown(registeredTask));
+      } else {
+        int[] remainingSeconds = {endDelaySeconds};
+        bukkitTask =
+            Bukkit.getScheduler()
+                .runTaskTimer(
+                    plugin,
+                    () -> {
+                      remainingSeconds[0]--;
+                      if (remainingSeconds[0] <= 0) {
+                        finishGameAfterCountdown(registeredTask);
+                        return;
+                      }
+                      Bukkit.broadcastMessage(
+                          GameAnnouncementFormatter.lobbyReturnCountdown(remainingSeconds[0]));
+                    },
+                    20L,
+                    20L);
+      }
       registeredTask.bind(bukkitTask);
     } catch (RuntimeException exception) {
       endingTask = null;
       taskRegistry.unregister(registeredTask);
       throw exception;
+    }
+  }
+
+  private void finishGameAfterCountdown(RegisteredBukkitTask registeredTask) {
+    taskRegistry.unregister(registeredTask);
+    if (endingTask == registeredTask) {
+      endingTask = null;
+    }
+    registeredTask.cancel();
+    try {
+      gameManager.stopGame();
+    } catch (RuntimeException exception) {
+      plugin
+          .getLogger()
+          .log(Level.SEVERE, "Failed to stop and restore the finished game.", exception);
     }
   }
 

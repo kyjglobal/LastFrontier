@@ -303,8 +303,12 @@ public final class LobbyMenu implements Listener {
         16,
         item(
             Material.CLOCK,
-            ChatColor.GOLD + "선택 인원으로 즉시 시작",
-            List.of(ChatColor.GRAY + "준비 상태를 무시하고 구성 조건을 검사합니다."),
+            ChatColor.GOLD + "선택 인원으로 경기 시작",
+            List.of(
+                ChatColor.GRAY + "준비 상태를 무시하고 구성 조건을 검사합니다.",
+                ChatColor.YELLOW.toString()
+                    + coordinator.countdownDurationSeconds()
+                    + "초 카운트다운 후 경기 월드로 이동합니다."),
             false));
     inventory.setItem(
         22,

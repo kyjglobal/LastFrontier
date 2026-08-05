@@ -190,7 +190,7 @@ public final class LastFrontierCommand implements CommandExecutor, TabCompleter 
     }
     sender.sendMessage(
         ChatColor.GREEN
-            + "게임을 시작했습니다. 현재 상태: "
+            + "게임 시작 카운트다운을 시작했습니다. 현재 상태: "
             + gameManager.getState()
             + ChatColor.GRAY
             + " | "

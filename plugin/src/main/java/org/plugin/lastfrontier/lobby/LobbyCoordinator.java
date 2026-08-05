@@ -32,6 +32,7 @@ public final class LobbyCoordinator {
   private BukkitTask countdownTask;
   private BossBar countdownBossBar;
   private int countdownRemaining;
+  private boolean countdownRequiresReady = true;
   private MatchPlan activePlan;
   private Runnable viewRefresher = () -> {};
 
@@ -47,7 +48,7 @@ public final class LobbyCoordinator {
     this.session = new LobbySessionService(teamSettings.teamCount());
     this.random = Objects.requireNonNull(random, "random");
     this.countdownSeconds =
-        Math.max(3, Math.min(60, plugin.getConfig().getInt("lobby.countdown-seconds", 10)));
+        Math.max(3, Math.min(60, plugin.getConfig().getInt("lobby.countdown-seconds", 5)));
   }
 
   public void bindViewRefresher(Runnable viewRefresher) {
@@ -130,11 +131,11 @@ public final class LobbyCoordinator {
     }
     session.setAssignmentMode(TeamAssignmentMode.RANDOM);
     afterLobbyChange();
-    return startLockedPlan(false);
+    return requestCountdown(false);
   }
 
   public String forceStartSelectedPlayers() {
-    return startLockedPlan(false);
+    return requestCountdown(false);
   }
 
   public MatchPlan requireActivePlan() {
@@ -226,6 +227,10 @@ public final class LobbyCoordinator {
     return countdownRemaining;
   }
 
+  public int countdownDurationSeconds() {
+    return countdownSeconds;
+  }
+
   public String statusSummary() {
     return "lobby="
         + (isCountingDown() ? "countdown:" + countdownRemaining : "waiting")
@@ -240,24 +245,39 @@ public final class LobbyCoordinator {
   }
 
   private void afterLobbyChange() {
+    if (countdownTask != null && !countdownRequiresReady) {
+      cancelCountdown("경기 구성이 변경되어 카운트다운이 취소되었습니다.");
+    }
     reevaluateCountdown();
     viewRefresher.run();
   }
 
   private void reevaluateCountdown() {
-    LobbyStartCheck check = validateStart(true);
+    boolean requireReady = countdownTask == null || countdownRequiresReady;
+    LobbyStartCheck check = validateStart(requireReady);
     if (!check.allowed()) {
       if (countdownTask != null) {
-        cancelCountdown("준비 조건이 변경되어 경기 시작 카운트다운이 취소되었습니다.");
+        cancelCountdown("경기 시작 조건이 변경되어 카운트다운이 취소되었습니다.");
       }
       return;
     }
     if (countdownTask == null) {
-      beginCountdown();
+      beginCountdown(true);
     }
   }
 
-  private void beginCountdown() {
+  private String requestCountdown(boolean requireReady) {
+    LobbyStartCheck check = validateStart(requireReady);
+    if (!check.allowed()) {
+      return "게임을 시작할 수 없습니다: " + check.reason();
+    }
+    cancelCountdown(null);
+    beginCountdown(requireReady);
+    return null;
+  }
+
+  private void beginCountdown(boolean requireReady) {
+    countdownRequiresReady = requireReady;
     countdownRemaining = countdownSeconds;
     countdownBossBar =
         Bukkit.createBossBar("경기 시작 준비 중", BarColor.GREEN, BarStyle.SOLID);
@@ -268,20 +288,24 @@ public final class LobbyCoordinator {
       }
     }
     broadcastToParticipants(
-        ChatColor.GREEN + "모든 참가자가 준비했습니다. 경기 시작 카운트다운을 시작합니다.");
+        ChatColor.GREEN
+            + (requireReady
+                ? "모든 참가자가 준비했습니다. 경기 시작 카운트다운을 시작합니다."
+                : "경기 시작 요청을 확인했습니다. 카운트다운을 시작합니다."));
     countdownTask =
         Bukkit.getScheduler()
             .runTaskTimer(
                 plugin,
                 () -> {
-                  LobbyStartCheck check = validateStart(true);
+                  LobbyStartCheck check = validateStart(countdownRequiresReady);
                   if (!check.allowed()) {
-                    cancelCountdown("준비 조건이 변경되어 경기 시작 카운트다운이 취소되었습니다.");
+                    cancelCountdown("경기 시작 조건이 변경되어 카운트다운이 취소되었습니다.");
                     viewRefresher.run();
                     return;
                   }
                   if (countdownRemaining <= 0) {
-                    String failure = startLockedPlan(true);
+                    boolean readyRequired = countdownRequiresReady;
+                    String failure = startLockedPlan(readyRequired);
                     if (failure != null) {
                       broadcastToParticipants(ChatColor.RED + failure);
                     }
@@ -365,6 +389,7 @@ public final class LobbyCoordinator {
       countdownBossBar = null;
     }
     countdownRemaining = 0;
+    countdownRequiresReady = true;
     if (message != null) {
       broadcastToParticipants(ChatColor.YELLOW + message);
     }

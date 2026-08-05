@@ -36,4 +36,11 @@ public final class GameAnnouncementFormatter {
   public static String compassSupplyUnavailable() {
     return PREFIX + ChatColor.WHITE + "추적할 보급상자가 없습니다!";
   }
+
+  public static String lobbyReturnCountdown(int seconds) {
+    if (seconds < 1) {
+      throw new IllegalArgumentException("lobby return countdown must be at least one second");
+    }
+    return PREFIX + ChatColor.WHITE + seconds + "초 후 로비로 돌아갑니다.";
+  }
 }

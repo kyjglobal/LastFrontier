@@ -139,7 +139,7 @@ class GameUiComposerTest {
             false);
 
     assertEquals("자기장 크기: 10 | 최종 자기장 | 자기장 중앙: (10, 20)", finalFrame.actionBar().plainText());
-    assertEquals("2팀 승리 | 10초 후 게임 종료", victory.actionBar().plainText());
+    assertEquals("2팀 승리 | 10초 후 로비 복귀", victory.actionBar().plainText());
   }
 
   private UiFrame compose(

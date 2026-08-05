@@ -1,6 +1,7 @@
 package org.plugin.lastfrontier.management;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.io.File;
@@ -15,6 +16,7 @@ class ConfigurationValidatorTest {
         YamlConfiguration.loadConfiguration(new File("src/main/resources/config.yml"));
 
     assertDoesNotThrow(() -> ConfigurationValidator.validateMain(configuration));
+    assertEquals(5, configuration.getInt("lobby.countdown-seconds"));
   }
 
   @Test
