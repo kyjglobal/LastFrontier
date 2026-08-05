@@ -19,13 +19,13 @@ distance-damage-percent-per-quarter: 0.25
 # Only the initial 2500 x 2500 map boundary remains a physical vanilla world border.
 particle-wall:
   enabled: true
-  interval-ticks: 10
-  render-distance: 48.0
-  segment-length: 8.0
-  particles-per-segment: 20
-  wall-height: 32.0
-  vertical-center-offset: 4.0
-  particle-size: 1.4
+  interval-ticks: 5
+  render-distance: 64.0
+  segment-length: 6.0
+  particles-per-segment: 36
+  wall-height: 24.0
+  vertical-center-offset: 2.0
+  particle-size: 2.2
 
 # shrink-seconds is the synchronized center-move and size-change time to the next stage.
 stages:

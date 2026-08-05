@@ -11,7 +11,7 @@ import org.bukkit.entity.Player;
 final class BorderParticleRenderer {
 
   private static final double NORMAL_SPREAD = 0.02;
-  private static final Color BORDER_RED = Color.fromRGB(220, 20, 35);
+  private static final Color BORDER_RED = Color.fromRGB(255, 35, 35);
 
   private final BorderParticleSettings settings;
   private final Particle.DustOptions dust;

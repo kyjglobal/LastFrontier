@@ -32,9 +32,9 @@ class BorderSettingsTest {
     assertEquals(20, settings.damageIntervalTicks());
     assertEquals(0.25, settings.distanceDamagePercentPerQuarter());
     assertEquals(true, settings.particleWall().enabled());
-    assertEquals(10, settings.particleWall().intervalTicks());
-    assertEquals(48.0, settings.particleWall().renderDistance());
-    assertEquals(32.0, settings.particleWall().wallHeight());
+    assertEquals(5, settings.particleWall().intervalTicks());
+    assertEquals(64.0, settings.particleWall().renderDistance());
+    assertEquals(24.0, settings.particleWall().wallHeight());
   }
 
   @Test

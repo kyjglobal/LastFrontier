@@ -14,7 +14,7 @@ public record BorderParticleSettings(
     float particleSize) {
 
   public static final BorderParticleSettings DEFAULTS =
-      new BorderParticleSettings(true, 10, 48.0, 8.0, 20, 32.0, 4.0, 1.4F);
+      new BorderParticleSettings(true, 5, 64.0, 6.0, 36, 24.0, 2.0, 2.2F);
 
   public BorderParticleSettings {
     if (intervalTicks < 1 || intervalTicks > 200) {
