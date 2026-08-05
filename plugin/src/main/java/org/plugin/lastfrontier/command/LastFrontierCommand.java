@@ -23,6 +23,7 @@ import org.plugin.lastfrontier.management.DiagnosticService;
 import org.plugin.lastfrontier.management.GameStartCheck;
 import org.plugin.lastfrontier.management.GameStartValidator;
 import org.plugin.lastfrontier.management.ManagementSettings;
+import org.plugin.lastfrontier.lobby.LobbyCoordinator;
 import org.plugin.lastfrontier.team.TeamCoordinator;
 import org.plugin.lastfrontier.resource.StartingKitService;
 import org.plugin.lastfrontier.resource.SupplyCoordinator;
@@ -40,6 +41,7 @@ public final class LastFrontierCommand implements CommandExecutor, TabCompleter 
 
   private final LastFrontier plugin;
   private final GameManager gameManager;
+  private final LobbyCoordinator lobbyCoordinator;
   private final TeamCoordinator teamCoordinator;
   private final BorderCoordinator borderCoordinator;
   private final MatchCoordinator matchCoordinator;
@@ -54,6 +56,7 @@ public final class LastFrontierCommand implements CommandExecutor, TabCompleter 
   public LastFrontierCommand(
       LastFrontier plugin,
       GameManager gameManager,
+      LobbyCoordinator lobbyCoordinator,
       TeamCoordinator teamCoordinator,
       BorderCoordinator borderCoordinator,
       MatchCoordinator matchCoordinator,
@@ -66,6 +69,7 @@ public final class LastFrontierCommand implements CommandExecutor, TabCompleter 
       ManagementSettings managementSettings) {
     this.plugin = plugin;
     this.gameManager = gameManager;
+    this.lobbyCoordinator = lobbyCoordinator;
     this.teamCoordinator = teamCoordinator;
     this.borderCoordinator = borderCoordinator;
     this.matchCoordinator = matchCoordinator;
@@ -178,25 +182,10 @@ public final class LastFrontierCommand implements CommandExecutor, TabCompleter 
           ChatColor.YELLOW + "이미 게임이 진행 중입니다. 현재 상태: " + gameManager.getState());
       return true;
     }
-    int onlinePlayers = Bukkit.getOnlinePlayers().size();
-    GameStartCheck startCheck =
-        gameStartValidator.validate(
-            onlinePlayers, Bukkit.getWorld(gameStartValidator.worldName()) != null);
-    if (!startCheck.allowed()) {
-      plugin
-          .getLogger()
-          .warning(
-              "[LF-START-001] Game start rejected: state="
-                  + gameManager.getState()
-                  + ", online="
-                  + onlinePlayers
-                  + ", reason="
-                  + startCheck.reason());
-      sender.sendMessage(ChatColor.YELLOW + "게임을 시작할 수 없습니다: " + startCheck.reason());
-      return true;
-    }
-    if (!gameManager.startGame()) {
-      sender.sendMessage(ChatColor.YELLOW + "게임 시작 상태가 변경되어 요청을 처리하지 못했습니다.");
+    String failure = lobbyCoordinator.forceStartOnlinePlayers();
+    if (failure != null) {
+      plugin.getLogger().warning("[LF-START-001] Game start rejected: " + failure);
+      sender.sendMessage(ChatColor.YELLOW + failure);
       return true;
     }
     sender.sendMessage(
@@ -206,6 +195,8 @@ public final class LastFrontierCommand implements CommandExecutor, TabCompleter 
             + ChatColor.GRAY
             + " | "
             + teamCoordinator.rosterSummary()
+            + " | "
+            + lobbyCoordinator.statusSummary()
             + " | "
             + borderCoordinator.statusSummary()
             + " | "
@@ -238,6 +229,8 @@ public final class LastFrontierCommand implements CommandExecutor, TabCompleter 
             + ChatColor.GRAY
             + " | 등록 작업: "
             + gameManager.getRegisteredTaskCount()
+            + " | "
+            + lobbyCoordinator.statusSummary()
             + " | "
             + teamCoordinator.rosterSummary()
             + " | "

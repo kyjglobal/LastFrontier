@@ -1,6 +1,17 @@
 settings:
   debug: false
 
+lobby:
+  # All ready participants automatically start this countdown. Range: 3-60 seconds.
+  countdown-seconds: 10
+  ready-station:
+    # On first boot the station is created beside the lobby spawn and these coordinates are saved.
+    configured: false
+    x: 0.0
+    y: 0.0
+    z: 0.0
+    yaw: 0.0
+
 game:
   # Disposable world used only while a battle-royale match is active.
   world: LastFrontier_match

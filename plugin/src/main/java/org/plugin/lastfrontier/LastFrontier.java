@@ -32,6 +32,11 @@ import org.plugin.lastfrontier.management.ManagementSettings;
 import org.plugin.lastfrontier.management.RecoveryCoordinator;
 import org.plugin.lastfrontier.loot.LootCrateCoordinator;
 import org.plugin.lastfrontier.loot.LootCrateListener;
+import org.plugin.lastfrontier.lobby.LobbyCoordinator;
+import org.plugin.lastfrontier.lobby.LobbyListener;
+import org.plugin.lastfrontier.lobby.LobbyMenu;
+import org.plugin.lastfrontier.lobby.LobbyReadyStation;
+import org.plugin.lastfrontier.lobby.MatchPlan;
 import org.plugin.lastfrontier.participant.ParticipantListener;
 import org.plugin.lastfrontier.participant.ParticipantRegistry;
 import org.plugin.lastfrontier.resource.BlockDropListener;
@@ -80,6 +85,8 @@ public final class LastFrontier extends JavaPlugin {
   private ManagementSettings managementSettings;
   private WorldRotationSettings worldRotationSettings;
   private MatchWorldCoordinator matchWorldCoordinator;
+  private LobbyCoordinator lobbyCoordinator;
+  private LobbyReadyStation lobbyReadyStation;
 
   @Override
   public void onEnable() {
@@ -117,6 +124,12 @@ public final class LastFrontier extends JavaPlugin {
         getLogger().log(
             Level.WARNING, "Failed to release the downed pose controller cleanly.", exception);
       }
+    }
+    if (lobbyCoordinator != null) {
+      lobbyCoordinator.shutdown();
+    }
+    if (lobbyReadyStation != null) {
+      lobbyReadyStation.shutdown();
     }
     getLogger().info("LastFrontier disabled. Runtime state has been released.");
   }
@@ -175,11 +188,12 @@ public final class LastFrontier extends JavaPlugin {
           @Override
           public void onPreparing() {
             getLogger().info("Game state changed to PREPARING.");
+            MatchPlan matchPlan = lobbyCoordinator.requireActivePlan();
             MatchRegion region = matchWorldCoordinator.prepareNextMatch();
-            recoveryCoordinator.beginGame(Bukkit.getOnlinePlayers());
+            recoveryCoordinator.beginGame(lobbyCoordinator.activePlayers());
             borderCoordinator.prepareGame(new BorderPoint(region.centerX(), region.centerZ()));
             BorderPoint initialCenter = borderCoordinator.getInitialCenter();
-            teamCoordinator.prepareGame(initialCenter.x(), initialCenter.z());
+            teamCoordinator.prepareGame(initialCenter.x(), initialCenter.z(), matchPlan);
             borderCoordinator.synchronizeParticipantsNextTick();
             combatCoordinator.prepareGame();
             lootCrateCoordinator.prepareGame();
@@ -248,7 +262,7 @@ public final class LastFrontier extends JavaPlugin {
                 runCleanupStep(
                     "LF-RESET-LOBBY",
                     "lobby routing",
-                    matchWorldCoordinator::returnOnlinePlayersToLobby,
+                    matchWorldCoordinator::returnMatchWorldPlayersToLobby,
                     failure);
             boolean runtimeRestoreSucceeded = failure == null;
             failure =
@@ -257,6 +271,12 @@ public final class LastFrontier extends JavaPlugin {
                     "durable recovery point",
                     () -> recoveryCoordinator.completeGame(runtimeRestoreSucceeded),
                     failure);
+            failure =
+                runCleanupStep(
+                    "LF-RESET-LOBBY-SESSION",
+                    "lobby waiting session",
+                    lobbyCoordinator::finishGame,
+                    failure);
             if (failure != null) {
               throw failure;
             }
@@ -264,6 +284,11 @@ public final class LastFrontier extends JavaPlugin {
         };
 
     gameManager = new GameManager(taskRegistry, lifecycle);
+    lobbyCoordinator =
+        new LobbyCoordinator(this, gameManager, gameStartValidator, teamSettings, new Random());
+    LobbyMenu lobbyMenu = new LobbyMenu(this, lobbyCoordinator);
+    lobbyReadyStation = new LobbyReadyStation(this, matchWorldCoordinator, lobbyMenu);
+    lobbyMenu.bindStationMover(lobbyReadyStation::moveTo);
     matchCoordinator.bindGameManager(gameManager);
     matchCoordinator.bindResultListener(uiCoordinator::showResult);
     matchCoordinator.bindEliminationListener(lootCrateCoordinator::handleElimination);
@@ -293,6 +318,7 @@ public final class LastFrontier extends JavaPlugin {
         new LastFrontierCommand(
             this,
             gameManager,
+            lobbyCoordinator,
             teamCoordinator,
             borderCoordinator,
             matchCoordinator,
@@ -314,6 +340,9 @@ public final class LastFrontier extends JavaPlugin {
     getServer()
         .getPluginManager()
         .registerEvents(new WorldRoutingListener(gameManager, matchWorldCoordinator), this);
+    getServer().getPluginManager().registerEvents(new LobbyListener(gameManager, lobbyCoordinator), this);
+    getServer().getPluginManager().registerEvents(lobbyMenu, this);
+    getServer().getPluginManager().registerEvents(lobbyReadyStation, this);
     getServer().getPluginManager().registerEvents(
         new MatchListener(gameManager, matchCoordinator, combatCoordinator, downedCoordinator), this);
     getServer().getPluginManager().registerEvents(
@@ -333,6 +362,7 @@ public final class LastFrontier extends JavaPlugin {
     getServer().getPluginManager().registerEvents(
         new StartingKitListener(this, startingKitService), this);
     matchWorldCoordinator.returnOnlinePlayersToLobby();
+    lobbyReadyStation.initialize();
   }
 
   private void validateConfiguration() {

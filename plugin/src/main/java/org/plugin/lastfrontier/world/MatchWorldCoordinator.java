@@ -123,6 +123,29 @@ public final class MatchWorldCoordinator {
     }
   }
 
+  /** Returns only players still inside the disposable match world, preserving idle lobby users. */
+  public void returnMatchWorldPlayersToLobby() {
+    requireInitialized();
+    RuntimeException failure = null;
+    for (Player player : Bukkit.getOnlinePlayers()) {
+      if (!player.getWorld().getName().equals(settings.matchWorldName())) {
+        continue;
+      }
+      try {
+        returnPlayerToLobby(player);
+      } catch (RuntimeException exception) {
+        if (failure == null) {
+          failure = exception;
+        } else {
+          failure.addSuppressed(exception);
+        }
+      }
+    }
+    if (failure != null) {
+      throw failure;
+    }
+  }
+
   public void returnPlayerToLobby(Player player) {
     requireInitialized();
     Location spawn = lobbyWorld.getSpawnLocation().clone().add(0.5, 0.0, 0.5);

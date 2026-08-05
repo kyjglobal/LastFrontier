@@ -1,12 +1,14 @@
 package org.plugin.lastfrontier.participant;
 
 import java.util.Arrays;
+import java.util.List;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.potion.PotionEffect;
 import org.bukkit.scoreboard.Scoreboard;
 
 /** Captures the mutable player state that the game changes and restores it after the game. */
@@ -24,6 +26,10 @@ public final class PlayerSnapshot {
   private final Double maximumHealthBase;
   private final int foodLevel;
   private final float saturation;
+  private final float exhaustion;
+  private final int fireTicks;
+  private final int heldItemSlot;
+  private final List<PotionEffect> potionEffects;
   private final boolean allowFlight;
   private final boolean flying;
   private final Scoreboard scoreboard;
@@ -44,6 +50,10 @@ public final class PlayerSnapshot {
         maximumHealthAttribute == null ? null : maximumHealthAttribute.getBaseValue();
     foodLevel = player.getFoodLevel();
     saturation = player.getSaturation();
+    exhaustion = player.getExhaustion();
+    fireTicks = player.getFireTicks();
+    heldItemSlot = player.getInventory().getHeldItemSlot();
+    potionEffects = List.copyOf(player.getActivePotionEffects());
     allowFlight = player.getAllowFlight();
     flying = player.isFlying();
     scoreboard = player.getScoreboard();
@@ -62,6 +72,15 @@ public final class PlayerSnapshot {
     player.setTotalExperience(totalExperience);
     player.setFoodLevel(foodLevel);
     player.setSaturation(saturation);
+    player.setExhaustion(exhaustion);
+    player.setFireTicks(fireTicks);
+    player.getInventory().setHeldItemSlot(heldItemSlot);
+    for (PotionEffect effect : player.getActivePotionEffects()) {
+      player.removePotionEffect(effect.getType());
+    }
+    for (PotionEffect effect : potionEffects) {
+      player.addPotionEffect(effect, true);
+    }
     player.setAllowFlight(allowFlight);
     player.setFlying(allowFlight && flying);
     player.setGameMode(gameMode);

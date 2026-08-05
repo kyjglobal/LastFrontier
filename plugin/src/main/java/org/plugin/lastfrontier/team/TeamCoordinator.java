@@ -1,7 +1,6 @@
 package org.plugin.lastfrontier.team;
 
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -21,6 +20,9 @@ import org.bukkit.scoreboard.Scoreboard;
 import org.bukkit.scoreboard.ScoreboardManager;
 import org.bukkit.scoreboard.Team;
 import org.bukkit.util.Vector;
+import org.plugin.lastfrontier.lobby.MatchEntrant;
+import org.plugin.lastfrontier.lobby.MatchPlan;
+import org.plugin.lastfrontier.participant.MatchPlayerStateInitializer;
 import org.plugin.lastfrontier.participant.Participant;
 import org.plugin.lastfrontier.participant.ParticipantGameModePolicy;
 import org.plugin.lastfrontier.participant.ParticipantRegistry;
@@ -54,7 +56,6 @@ public final class TeamCoordinator {
   private final String worldName;
   private final TeamSettings settings;
   private final ParticipantRegistry participants;
-  private final BalancedTeamAllocator allocator = new BalancedTeamAllocator();
   private final SpawnPointCalculator spawnPointCalculator = new SpawnPointCalculator();
   private final SafeSpawnFinder safeSpawnFinder = new SafeSpawnFinder();
   private final Random random;
@@ -84,10 +85,15 @@ public final class TeamCoordinator {
   }
 
   public void prepareGame() {
-    prepareGame(settings.centerX(), settings.centerZ());
+    throw new IllegalStateException("A locked match plan is required to prepare teams");
   }
 
   public void prepareGame(double centerX, double centerZ) {
+    throw new IllegalStateException("A locked match plan is required to prepare teams");
+  }
+
+  public void prepareGame(double centerX, double centerZ, MatchPlan plan) {
+    Objects.requireNonNull(plan, "plan");
     if (prepared) {
       throw new IllegalStateException("Team runtime is already prepared");
     }
@@ -97,31 +103,32 @@ public final class TeamCoordinator {
       throw new IllegalStateException("Configured game world is not loaded: " + worldName);
     }
 
-    Map<Integer, Location> resolvedSpawns = resolveSpawns(world, centerX, centerZ);
-    List<Player> onlinePlayers = new ArrayList<>(Bukkit.getOnlinePlayers());
-    onlinePlayers.sort(Comparator.comparing(Player::getUniqueId));
-
-    for (Player player : onlinePlayers) {
+    Map<Integer, Location> resolvedSpawns =
+        resolveSpawns(world, centerX, centerZ, plan.teamCount());
+    Map<UUID, Player> selectedPlayers = new LinkedHashMap<>();
+    for (MatchEntrant entrant : plan.entrants()) {
+      Player player = Bukkit.getPlayer(entrant.uniqueId());
+      if (player == null || !player.isOnline()) {
+        throw new IllegalStateException("Selected participant is no longer online: " + entrant.playerName());
+      }
+      selectedPlayers.put(entrant.uniqueId(), player);
       snapshots.put(player.getUniqueId(), PlayerSnapshot.capture(player));
     }
 
     prepared = true;
     teamSpawns.putAll(resolvedSpawns);
-    createScoreboard();
+    createScoreboard(plan.teamCount());
 
-    Map<Integer, List<Player>> allocation =
-        allocator.allocate(onlinePlayers, settings.teamCount(), random);
-    for (Map.Entry<Integer, List<Player>> entry : allocation.entrySet()) {
-      for (Player player : entry.getValue()) {
-        preparePlayer(player, entry.getKey());
-      }
+    for (MatchEntrant entrant : plan.entrants()) {
+      preparePlayer(
+          selectedPlayers.get(entrant.uniqueId()), plan.teamAssignments().get(entrant.uniqueId()));
     }
 
     logger.info(
         "Prepared "
             + participants.size()
             + " participants across "
-            + settings.teamCount()
+            + plan.teamCount()
             + " teams. "
             + spawnSummary());
   }
@@ -250,10 +257,11 @@ public final class TeamCoordinator {
         + "}";
   }
 
-  private Map<Integer, Location> resolveSpawns(World world, double centerX, double centerZ) {
+  private Map<Integer, Location> resolveSpawns(
+      World world, double centerX, double centerZ, int teamCount) {
     Map<Integer, HorizontalPoint> targets =
         spawnPointCalculator.calculate(
-            settings.teamCount(),
+            teamCount,
             centerX,
             centerZ,
             settings.spawnRadius(),
@@ -280,13 +288,13 @@ public final class TeamCoordinator {
     return resolved;
   }
 
-  private void createScoreboard() {
+  private void createScoreboard(int teamCount) {
     ScoreboardManager manager = Bukkit.getScoreboardManager();
     if (manager == null) {
       throw new IllegalStateException("Bukkit scoreboard manager is unavailable");
     }
     gameScoreboard = manager.getNewScoreboard();
-    for (int teamId = 1; teamId <= settings.teamCount(); teamId++) {
+    for (int teamId = 1; teamId <= teamCount; teamId++) {
       Team team = gameScoreboard.registerNewTeam("lf_team_" + teamId);
       ChatColor color = TEAM_COLORS.get(teamId - 1);
       team.setDisplayName(teamId + "팀");
@@ -300,6 +308,7 @@ public final class TeamCoordinator {
   }
 
   private void preparePlayer(Player player, int teamId) {
+    MatchPlayerStateInitializer.initialize(player);
     Participant participant = participants.registerInitial(player.getUniqueId(), player.getName(), teamId);
     Team team = scoreboardTeams.get(teamId);
     team.addEntry(player.getName());

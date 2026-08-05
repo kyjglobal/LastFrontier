@@ -1,6 +1,8 @@
 package org.plugin.lastfrontier.management;
 
 import java.util.Arrays;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
@@ -11,6 +13,7 @@ import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.potion.PotionEffect;
 import org.bukkit.scoreboard.ScoreboardManager;
 
 /** Serializable subset of the pre-game player state required after a server interruption. */
@@ -36,6 +39,10 @@ final class RecoveryPlayerSnapshot {
   private final Double maximumHealthBase;
   private final int foodLevel;
   private final float saturation;
+  private final float exhaustion;
+  private final int fireTicks;
+  private final int heldItemSlot;
+  private final List<PotionEffect> potionEffects;
   private final boolean allowFlight;
   private final boolean flying;
 
@@ -58,6 +65,58 @@ final class RecoveryPlayerSnapshot {
       Double maximumHealthBase,
       int foodLevel,
       float saturation,
+      boolean allowFlight,
+      boolean flying) {
+    this(
+        playerName,
+        worldName,
+        x,
+        y,
+        z,
+        yaw,
+        pitch,
+        gameMode,
+        storageContents,
+        armorContents,
+        extraContents,
+        level,
+        experience,
+        totalExperience,
+        health,
+        maximumHealthBase,
+        foodLevel,
+        saturation,
+        0.0F,
+        0,
+        0,
+        List.of(),
+        allowFlight,
+        flying);
+  }
+
+  RecoveryPlayerSnapshot(
+      String playerName,
+      String worldName,
+      double x,
+      double y,
+      double z,
+      float yaw,
+      float pitch,
+      GameMode gameMode,
+      ItemStack[] storageContents,
+      ItemStack[] armorContents,
+      ItemStack[] extraContents,
+      int level,
+      float experience,
+      int totalExperience,
+      double health,
+      Double maximumHealthBase,
+      int foodLevel,
+      float saturation,
+      float exhaustion,
+      int fireTicks,
+      int heldItemSlot,
+      List<PotionEffect> potionEffects,
       boolean allowFlight,
       boolean flying) {
     this.playerName = requireText(playerName, "playerName");
@@ -91,6 +150,12 @@ final class RecoveryPlayerSnapshot {
     if (!Float.isFinite(saturation) || saturation < 0.0F) {
       throw new IllegalArgumentException("saturation must be finite and non-negative");
     }
+    if (!Float.isFinite(exhaustion) || exhaustion < 0.0F) {
+      throw new IllegalArgumentException("exhaustion must be finite and non-negative");
+    }
+    if (heldItemSlot < 0 || heldItemSlot > 8) {
+      throw new IllegalArgumentException("heldItemSlot must be between 0 and 8");
+    }
     this.level = level;
     this.experience = experience;
     this.totalExperience = totalExperience;
@@ -98,6 +163,10 @@ final class RecoveryPlayerSnapshot {
     this.maximumHealthBase = maximumHealthBase;
     this.foodLevel = foodLevel;
     this.saturation = saturation;
+    this.exhaustion = exhaustion;
+    this.fireTicks = fireTicks;
+    this.heldItemSlot = heldItemSlot;
+    this.potionEffects = List.copyOf(Objects.requireNonNull(potionEffects, "potionEffects"));
     this.allowFlight = allowFlight;
     this.flying = flying;
   }
@@ -129,6 +198,10 @@ final class RecoveryPlayerSnapshot {
         maximumHealthAttribute == null ? null : maximumHealthAttribute.getBaseValue(),
         player.getFoodLevel(),
         player.getSaturation(),
+        player.getExhaustion(),
+        player.getFireTicks(),
+        player.getInventory().getHeldItemSlot(),
+        new ArrayList<>(player.getActivePotionEffects()),
         player.getAllowFlight(),
         player.isFlying());
   }
@@ -154,6 +227,15 @@ final class RecoveryPlayerSnapshot {
     player.setTotalExperience(totalExperience);
     player.setFoodLevel(foodLevel);
     player.setSaturation(saturation);
+    player.setExhaustion(exhaustion);
+    player.setFireTicks(fireTicks);
+    player.getInventory().setHeldItemSlot(heldItemSlot);
+    for (PotionEffect effect : player.getActivePotionEffects()) {
+      player.removePotionEffect(effect.getType());
+    }
+    for (PotionEffect effect : potionEffects) {
+      player.addPotionEffect(effect, true);
+    }
     player.setGameMode(gameMode);
     player.setAllowFlight(allowFlight);
     player.setFlying(allowFlight && flying);
@@ -193,6 +275,10 @@ final class RecoveryPlayerSnapshot {
     section.set("maximum-health-base", maximumHealthBase);
     section.set("food.level", foodLevel);
     section.set("food.saturation", saturation);
+    section.set("food.exhaustion", exhaustion);
+    section.set("fire-ticks", fireTicks);
+    section.set("held-item-slot", heldItemSlot);
+    section.set("potion-effects", potionEffects);
     section.set("flight.allowed", allowFlight);
     section.set("flight.flying", flying);
   }
@@ -218,6 +304,10 @@ final class RecoveryPlayerSnapshot {
           optionalNumber(section, "maximum-health-base"),
           requiredInteger(section, "food.level"),
           requiredNumber(section, "food.saturation").floatValue(),
+          optionalNumber(section, "food.exhaustion", 0.0).floatValue(),
+          optionalInteger(section, "fire-ticks", 0),
+          optionalInteger(section, "held-item-slot", 0),
+          readPotionEffects(section),
           requiredBoolean(section, "flight.allowed"),
           requiredBoolean(section, "flight.flying"));
     } catch (IllegalArgumentException exception) {
@@ -303,6 +393,31 @@ final class RecoveryPlayerSnapshot {
       throw new IllegalStateException("Invalid recovery number: " + path);
     }
     return number.doubleValue();
+  }
+
+  private static Double optionalNumber(
+      ConfigurationSection section, String path, double defaultValue) {
+    Double value = optionalNumber(section, path);
+    return value == null ? defaultValue : value;
+  }
+
+  private static int optionalInteger(ConfigurationSection section, String path, int defaultValue) {
+    if (!section.contains(path)) {
+      return defaultValue;
+    }
+    return requiredInteger(section, path);
+  }
+
+  private static List<PotionEffect> readPotionEffects(ConfigurationSection section) {
+    List<?> values = section.getList("potion-effects", List.of());
+    List<PotionEffect> effects = new ArrayList<>();
+    for (Object value : values) {
+      if (!(value instanceof PotionEffect effect)) {
+        throw new IllegalStateException("Invalid potion effect in recovery snapshot");
+      }
+      effects.add(effect);
+    }
+    return effects;
   }
 
   private static int requiredInteger(ConfigurationSection section, String path) {
