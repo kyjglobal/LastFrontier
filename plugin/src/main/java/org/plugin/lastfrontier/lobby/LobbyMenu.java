@@ -18,13 +18,13 @@ import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemFlag;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
-import org.bukkit.plugin.java.JavaPlugin;
 
-/** Chest-style lobby UI for joining, selecting a team, readying and administrator setup. */
+/** Two small lobby menus: a player-ready screen and a separate administrator setup screen. */
 public final class LobbyMenu implements Listener {
 
-  public static final String TITLE = "LastFrontier 경기 준비";
-  private static final int SIZE = 54;
+  public static final String PLAYER_TITLE = "LastFrontier 경기 준비";
+  public static final String ADMIN_TITLE = "LastFrontier 경기 설정";
+  private static final int SIZE = 27;
   private static final String ADMIN_PERMISSION = "lastfrontier.admin";
   private static final List<Material> TEAM_MATERIALS =
       List.of(
@@ -45,12 +45,10 @@ public final class LobbyMenu implements Listener {
           Material.PINK_WOOL,
           Material.BLACK_WOOL);
 
-  private final JavaPlugin plugin;
   private final LobbyCoordinator coordinator;
   private Consumer<Player> stationMover = ignored -> {};
 
-  public LobbyMenu(JavaPlugin plugin, LobbyCoordinator coordinator) {
-    this.plugin = Objects.requireNonNull(plugin, "plugin");
+  public LobbyMenu(LobbyCoordinator coordinator) {
     this.coordinator = Objects.requireNonNull(coordinator, "coordinator");
     coordinator.bindViewRefresher(this::refreshAll);
   }
@@ -59,26 +57,33 @@ public final class LobbyMenu implements Listener {
     this.stationMover = Objects.requireNonNull(stationMover, "stationMover");
   }
 
+  /** Clicking the physical station is the player's join action; no join command or extra button. */
   public void open(Player player) {
-    LobbyMenuHolder holder = new LobbyMenuHolder();
-    Inventory inventory = Bukkit.createInventory(holder, SIZE, TITLE);
-    holder.bind(inventory);
-    render(inventory, player);
-    player.openInventory(inventory);
+    if (coordinator.isMatchIdle() && coordinator.participant(player.getUniqueId()) == null) {
+      String failure = coordinator.join(player);
+      if (failure != null) {
+        player.sendMessage(ChatColor.YELLOW + failure);
+      }
+    }
+    openPlayerMenu(player);
   }
 
   public void refreshAll() {
     for (Player player : Bukkit.getOnlinePlayers()) {
       Inventory top = player.getOpenInventory().getTopInventory();
-      if (top.getHolder() instanceof LobbyMenuHolder) {
-        render(top, player);
+      if (top.getHolder() instanceof LobbyMenuHolder holder) {
+        if (holder.type == MenuType.PLAYER) {
+          renderPlayer(top, player);
+        } else {
+          renderAdmin(top, player);
+        }
       }
     }
   }
 
   @EventHandler
   public void onClick(InventoryClickEvent event) {
-    if (!(event.getView().getTopInventory().getHolder() instanceof LobbyMenuHolder)) {
+    if (!(event.getView().getTopInventory().getHolder() instanceof LobbyMenuHolder holder)) {
       return;
     }
     event.setCancelled(true);
@@ -89,40 +94,11 @@ public final class LobbyMenu implements Listener {
     if (slot < 0 || slot >= SIZE) {
       return;
     }
-
-    String result = null;
-    if (slot >= 0 && slot < coordinator.teamCount()) {
-      if (coordinator.participant(player.getUniqueId()) == null) {
-        result = coordinator.join(player);
-      }
-      if (result == null) {
-        result = coordinator.selectTeam(player, slot + 1);
-      }
-    } else if (slot == 27) {
-      result =
-          coordinator.participant(player.getUniqueId()) == null
-              ? coordinator.join(player)
-              : coordinator.leave(player);
-    } else if (slot == 31) {
-      result = coordinator.toggleReady(player);
-    } else if (player.hasPermission(ADMIN_PERMISSION) && slot == 45) {
-      result = coordinator.changeTeamCount(-1);
-    } else if (player.hasPermission(ADMIN_PERMISSION) && slot == 47) {
-      result = coordinator.changeTeamCount(1);
-    } else if (player.hasPermission(ADMIN_PERMISSION) && slot == 49) {
-      result = coordinator.toggleAssignmentMode();
-    } else if (player.hasPermission(ADMIN_PERMISSION) && slot == 51) {
-      result = coordinator.forceStartSelectedPlayers();
-    } else if (player.hasPermission(ADMIN_PERMISSION) && slot == 53) {
-      player.closeInventory();
-      stationMover.accept(player);
-      return;
+    if (holder.type == MenuType.PLAYER) {
+      handlePlayerClick(player, slot);
+    } else {
+      handleAdminClick(player, slot);
     }
-
-    if (result != null) {
-      player.sendMessage(ChatColor.YELLOW + result);
-    }
-    refreshAll();
   }
 
   @EventHandler
@@ -132,135 +108,264 @@ public final class LobbyMenu implements Listener {
     }
   }
 
-  private void render(Inventory inventory, Player viewer) {
-    inventory.clear();
-    LobbyParticipantView participant = coordinator.participant(viewer.getUniqueId());
-    for (int teamId = 1; teamId <= coordinator.teamCount(); teamId++) {
-      boolean selected =
-          participant != null && Integer.valueOf(teamId).equals(participant.selectedTeamId());
-      List<String> lore = new ArrayList<>();
-      lore.add(
-          ChatColor.GRAY
-              + "인원: "
-              + ChatColor.WHITE
-              + coordinator.teamSize(teamId)
-              + "/"
-              + coordinator.teamCapacity(teamId));
-      if (coordinator.assignmentMode() == TeamAssignmentMode.RANDOM) {
-        lore.add(ChatColor.YELLOW + "경기 시작 시 전체 랜덤으로 배정됩니다.");
-      } else if (selected) {
-        lore.add(ChatColor.GREEN + "현재 선택한 팀입니다.");
-      } else {
-        lore.add(ChatColor.YELLOW + "클릭하여 이 팀을 선택합니다.");
+  private void handlePlayerClick(Player player, int slot) {
+    if (!coordinator.isMatchIdle()) {
+      player.sendMessage(ChatColor.YELLOW + "이미 경기가 진행 중입니다.");
+      return;
+    }
+    String result = null;
+    int teamId = teamIdForSlot(slot);
+    if (teamId > 0 && coordinator.assignmentMode() == TeamAssignmentMode.DIRECT) {
+      result = coordinator.selectTeam(player, teamId);
+    } else if (slot == 18 && player.hasPermission(ADMIN_PERMISSION)) {
+      openAdminMenu(player);
+      return;
+    } else if (slot == 22) {
+      result = coordinator.toggleReady(player);
+    } else if (slot == 26) {
+      result = coordinator.leave(player);
+      if (result == null) {
+        player.closeInventory();
+        player.sendMessage(ChatColor.GRAY + "경기 대기 명단에서 나갔습니다.");
+        return;
       }
+    }
+    showResult(player, result);
+    refreshAll();
+  }
+
+  private void handleAdminClick(Player player, int slot) {
+    if (!player.hasPermission(ADMIN_PERMISSION)) {
+      player.closeInventory();
+      return;
+    }
+    String result = null;
+    if (slot == 10) {
+      result = coordinator.changeTeamCount(-1);
+    } else if (slot == 12) {
+      result = coordinator.changeTeamCount(1);
+    } else if (slot == 14) {
+      result = coordinator.toggleAssignmentMode();
+    } else if (slot == 16) {
+      result = coordinator.forceStartSelectedPlayers();
+    } else if (slot == 22) {
+      player.closeInventory();
+      stationMover.accept(player);
+      return;
+    } else if (slot == 26) {
+      openPlayerMenu(player);
+      return;
+    }
+    showResult(player, result);
+    refreshAll();
+  }
+
+  private void openPlayerMenu(Player player) {
+    LobbyMenuHolder holder = new LobbyMenuHolder(MenuType.PLAYER);
+    Inventory inventory = Bukkit.createInventory(holder, SIZE, PLAYER_TITLE);
+    holder.bind(inventory);
+    renderPlayer(inventory, player);
+    player.openInventory(inventory);
+  }
+
+  private void openAdminMenu(Player player) {
+    LobbyMenuHolder holder = new LobbyMenuHolder(MenuType.ADMIN);
+    Inventory inventory = Bukkit.createInventory(holder, SIZE, ADMIN_TITLE);
+    holder.bind(inventory);
+    renderAdmin(inventory, player);
+    player.openInventory(inventory);
+  }
+
+  private void renderPlayer(Inventory inventory, Player viewer) {
+    inventory.clear();
+    if (!coordinator.isMatchIdle()) {
       inventory.setItem(
-          teamId - 1,
+          13,
           item(
-              TEAM_MATERIALS.get(teamId - 1),
-              teamColor(teamId) + Integer.toString(teamId) + "팀",
-              lore,
-              selected));
+              Material.BARRIER,
+              ChatColor.RED + "경기가 진행 중입니다",
+              List.of(ChatColor.GRAY + "다음 경기 준비가 열릴 때까지 기다려 주세요."),
+              false));
+      return;
     }
 
-    boolean joined = participant != null;
-    inventory.setItem(
-        27,
-        item(
-            joined ? Material.BARRIER : Material.EMERALD,
-            joined ? ChatColor.RED + "경기 참가 취소" : ChatColor.GREEN + "경기 참가",
-            List.of(
-                joined
-                    ? ChatColor.GRAY + "대기 명단에서 나갑니다."
-                    : ChatColor.GRAY + "이번 경기 대기 명단에 참가합니다."),
-            false));
+    LobbyParticipantView participant = coordinator.participant(viewer.getUniqueId());
+    if (coordinator.assignmentMode() == TeamAssignmentMode.DIRECT) {
+      List<Integer> slots = teamSlots(coordinator.teamCount());
+      for (int index = 0; index < slots.size(); index++) {
+        int teamId = index + 1;
+        boolean selected =
+            participant != null && Integer.valueOf(teamId).equals(participant.selectedTeamId());
+        inventory.setItem(slots.get(index), teamItem(teamId, selected));
+      }
+    } else {
+      inventory.setItem(
+          13,
+          item(
+              Material.ENDER_EYE,
+              ChatColor.AQUA + "전체 랜덤 팀 배정",
+              List.of(
+                  ChatColor.GRAY + "선택한 " + coordinator.teamCount() + "개 팀에 균등 배정됩니다.",
+                  ChatColor.GRAY + "아래 준비 버튼만 누르면 됩니다."),
+              false));
+    }
 
-    String assignmentText =
-        coordinator.assignmentMode() == TeamAssignmentMode.DIRECT
-            ? "팀 버튼을 눌러 직접 선택"
-            : "경기 시작 시 팀원 전체 랜덤 배정";
-    inventory.setItem(
-        29,
-        item(
-            coordinator.assignmentMode() == TeamAssignmentMode.DIRECT
-                ? Material.COMPASS
-                : Material.ENDER_EYE,
-            ChatColor.AQUA + "팀 배정: " + coordinator.assignmentMode().displayName(),
-            List.of(ChatColor.GRAY + assignmentText),
-            false));
+    if (viewer.hasPermission(ADMIN_PERMISSION)) {
+      inventory.setItem(
+          18,
+          item(
+              Material.COMPARATOR,
+              ChatColor.GOLD + "관리자 경기 설정",
+              List.of(ChatColor.GRAY + "팀 수와 배정 방식을 변경합니다."),
+              false));
+    }
 
     boolean ready = participant != null && participant.state() == LobbyParticipantState.READY;
+    String selectedTeam =
+        participant == null || participant.selectedTeamId() == null
+            ? "없음"
+            : participant.selectedTeamId() + "팀";
     inventory.setItem(
-        31,
+        20,
+        item(
+            Material.PAPER,
+            ChatColor.WHITE + "현재 상태",
+            List.of(
+                ChatColor.GRAY + "배정: " + ChatColor.WHITE + coordinator.assignmentMode().displayName(),
+                ChatColor.GRAY + "선택 팀: " + ChatColor.WHITE + selectedTeam,
+                ChatColor.GRAY
+                    + "준비: "
+                    + ChatColor.WHITE
+                    + coordinator.readyCount()
+                    + "/"
+                    + coordinator.participantCount(),
+                coordinator.isCountingDown()
+                    ? ChatColor.GOLD + "시작까지 " + coordinator.countdownRemaining() + "초"
+                    : ChatColor.GRAY + "다른 참가자를 기다리는 중"),
+            false));
+    inventory.setItem(
+        22,
         item(
             ready ? Material.GRAY_DYE : Material.LIME_DYE,
             ready ? ChatColor.YELLOW + "준비 취소" : ChatColor.GREEN + "준비 완료",
             List.of(
                 ready
                     ? ChatColor.GRAY + "클릭하면 대기 상태로 돌아갑니다."
-                    : ChatColor.GRAY + "팀 선택을 확정하고 준비합니다."),
+                    : coordinator.assignmentMode() == TeamAssignmentMode.RANDOM
+                        ? ChatColor.GRAY + "랜덤 팀 배정으로 준비합니다."
+                        : ChatColor.GRAY + "선택한 팀으로 준비합니다."),
             ready));
-
-    String countdown =
-        coordinator.isCountingDown()
-            ? ChatColor.GOLD + "시작까지 " + coordinator.countdownRemaining() + "초"
-            : ChatColor.GRAY + "참가자들의 준비를 기다리는 중";
     inventory.setItem(
-        33,
+        26,
         item(
-            Material.PAPER,
-            ChatColor.WHITE + "대기실 현황",
-            List.of(
-                ChatColor.GRAY + "참가: " + ChatColor.WHITE + coordinator.participantCount() + "명",
-                ChatColor.GRAY + "준비: " + ChatColor.WHITE + coordinator.readyCount() + "명",
-                ChatColor.GRAY + "팀 수: " + ChatColor.WHITE + coordinator.teamCount() + "팀",
-                countdown),
+            Material.BARRIER,
+            ChatColor.RED + "경기 참가 취소",
+            List.of(ChatColor.GRAY + "대기 명단에서 나갑니다."),
             false));
+  }
 
-    if (viewer.hasPermission(ADMIN_PERMISSION)) {
-      inventory.setItem(
-          45,
-          item(
-              Material.RED_CONCRETE,
-              ChatColor.RED + "팀 수 감소",
-              List.of(ChatColor.GRAY + "현재 " + coordinator.teamCount() + "팀"),
-              false));
-      inventory.setItem(
-          46,
-          item(
-              Material.NETHER_STAR,
-              ChatColor.GOLD + "관리자 경기 설정",
-              List.of(ChatColor.GRAY + "팀 수와 배정 방식을 설정합니다."),
-              false));
-      inventory.setItem(
-          47,
-          item(
-              Material.LIME_CONCRETE,
-              ChatColor.GREEN + "팀 수 증가",
-              List.of(ChatColor.GRAY + "현재 " + coordinator.teamCount() + "팀"),
-              false));
-      inventory.setItem(
-          49,
-          item(
-              Material.REPEATER,
-              ChatColor.AQUA + "배정 방식 변경",
-              List.of(
-                  ChatColor.GRAY + "현재: " + coordinator.assignmentMode().displayName(),
-                  ChatColor.YELLOW + "변경하면 모든 준비 상태가 해제됩니다."),
-              false));
-      inventory.setItem(
-          51,
-          item(
-              Material.CLOCK,
-              ChatColor.GOLD + "선택 인원으로 즉시 시작",
-              List.of(ChatColor.GRAY + "준비 상태를 무시하지만 팀 구성 조건은 검사합니다."),
-              false));
-      inventory.setItem(
-          53,
-          item(
-              Material.ARMOR_STAND,
-              ChatColor.YELLOW + "단말기를 현재 위치로 이동",
-              List.of(ChatColor.GRAY + "관리자 전용 설정입니다."),
-              false));
+  private void renderAdmin(Inventory inventory, Player viewer) {
+    inventory.clear();
+    if (!viewer.hasPermission(ADMIN_PERMISSION)) {
+      return;
+    }
+    inventory.setItem(
+        10,
+        item(
+            Material.RED_CONCRETE,
+            ChatColor.RED + "팀 수 감소",
+            List.of(ChatColor.GRAY + "현재 " + coordinator.teamCount() + "팀"),
+            false));
+    inventory.setItem(
+        11,
+        item(
+            Material.NETHER_STAR,
+            ChatColor.GOLD + "현재 " + coordinator.teamCount() + "팀",
+            List.of(ChatColor.GRAY + "선택 가능 범위: 1~16팀"),
+            false));
+    inventory.setItem(
+        12,
+        item(
+            Material.LIME_CONCRETE,
+            ChatColor.GREEN + "팀 수 증가",
+            List.of(ChatColor.GRAY + "현재 " + coordinator.teamCount() + "팀"),
+            false));
+    inventory.setItem(
+        14,
+        item(
+            Material.REPEATER,
+            ChatColor.AQUA + "배정 방식: " + coordinator.assignmentMode().displayName(),
+            List.of(
+                ChatColor.GRAY + "클릭하여 직접 선택/전체 랜덤을 전환합니다.",
+                ChatColor.YELLOW + "변경하면 모든 준비가 취소됩니다."),
+            false));
+    inventory.setItem(
+        16,
+        item(
+            Material.CLOCK,
+            ChatColor.GOLD + "선택 인원으로 즉시 시작",
+            List.of(ChatColor.GRAY + "준비 상태를 무시하고 구성 조건을 검사합니다."),
+            false));
+    inventory.setItem(
+        22,
+        item(
+            Material.ARMOR_STAND,
+            ChatColor.YELLOW + "단말기를 현재 위치로 이동",
+            List.of(ChatColor.GRAY + "메뉴를 닫고 현재 위치에 다시 생성합니다."),
+            false));
+    inventory.setItem(
+        26,
+        item(
+            Material.ARROW,
+            ChatColor.WHITE + "준비 화면으로 돌아가기",
+            List.of(),
+            false));
+  }
+
+  private ItemStack teamItem(int teamId, boolean selected) {
+    List<String> lore = new ArrayList<>();
+    lore.add(
+        ChatColor.GRAY
+            + "인원: "
+            + ChatColor.WHITE
+            + coordinator.teamSize(teamId)
+            + "/"
+            + coordinator.teamCapacity(teamId));
+    lore.add(
+        selected
+            ? ChatColor.GREEN + "현재 선택한 팀입니다."
+            : ChatColor.YELLOW + "클릭하여 선택합니다.");
+    return item(
+        TEAM_MATERIALS.get(teamId - 1),
+        teamColor(teamId) + Integer.toString(teamId) + "팀",
+        lore,
+        selected);
+  }
+
+  static List<Integer> teamSlots(int teamCount) {
+    List<Integer> slots = new ArrayList<>(teamCount);
+    int firstRowCount = Math.min(9, teamCount);
+    int firstStart = (9 - firstRowCount) / 2;
+    for (int index = 0; index < firstRowCount; index++) {
+      slots.add(firstStart + index);
+    }
+    int secondRowCount = teamCount - firstRowCount;
+    int secondStart = 9 + (9 - secondRowCount) / 2;
+    for (int index = 0; index < secondRowCount; index++) {
+      slots.add(secondStart + index);
+    }
+    return slots;
+  }
+
+  private int teamIdForSlot(int slot) {
+    List<Integer> slots = teamSlots(coordinator.teamCount());
+    int index = slots.indexOf(slot);
+    return index < 0 ? -1 : index + 1;
+  }
+
+  private void showResult(Player player, String result) {
+    if (result != null) {
+      player.sendMessage(ChatColor.YELLOW + result);
     }
   }
 
@@ -301,8 +406,18 @@ public final class LobbyMenu implements Listener {
     return colors[teamId - 1];
   }
 
+  private enum MenuType {
+    PLAYER,
+    ADMIN
+  }
+
   private static final class LobbyMenuHolder implements InventoryHolder {
+    private final MenuType type;
     private Inventory inventory;
+
+    private LobbyMenuHolder(MenuType type) {
+      this.type = type;
+    }
 
     private void bind(Inventory inventory) {
       this.inventory = inventory;

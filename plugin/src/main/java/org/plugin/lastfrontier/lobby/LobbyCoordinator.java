@@ -218,6 +218,10 @@ public final class LobbyCoordinator {
     return countdownTask != null;
   }
 
+  public boolean isMatchIdle() {
+    return gameManager.getState() == GameState.IDLE;
+  }
+
   public int countdownRemaining() {
     return countdownRemaining;
   }

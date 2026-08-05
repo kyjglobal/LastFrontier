@@ -286,7 +286,7 @@ public final class LastFrontier extends JavaPlugin {
     gameManager = new GameManager(taskRegistry, lifecycle);
     lobbyCoordinator =
         new LobbyCoordinator(this, gameManager, gameStartValidator, teamSettings, new Random());
-    LobbyMenu lobbyMenu = new LobbyMenu(this, lobbyCoordinator);
+    LobbyMenu lobbyMenu = new LobbyMenu(lobbyCoordinator);
     lobbyReadyStation = new LobbyReadyStation(this, matchWorldCoordinator, lobbyMenu);
     lobbyMenu.bindStationMover(lobbyReadyStation::moveTo);
     matchCoordinator.bindGameManager(gameManager);
