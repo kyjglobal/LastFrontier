@@ -17,6 +17,10 @@ public final class ConfigurationValidator {
     requireInteger(configuration, "worlds.match.matches-before-reset");
     requireInteger(configuration, "lobby.countdown-seconds");
     requireInteger(configuration, "game.end-delay-seconds");
+    requireInteger(configuration, "game.maximum-duration-seconds");
+    requireBoolean(configuration, "game.sudden-death.enabled");
+    requireInteger(configuration, "game.sudden-death.start-at-seconds");
+    requireInteger(configuration, "game.sudden-death.damage-interval-ticks");
     requireInteger(configuration, "game.min-players");
     requireInteger(configuration, "game.max-players");
     requireInteger(configuration, "teams.count");

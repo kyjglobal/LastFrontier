@@ -8,7 +8,8 @@ import org.bukkit.event.entity.EntityDamageEvent;
 public final class ManagedEnvironmentalDamageEvent extends EntityDamageEvent {
 
   public enum Source {
-    BORDER
+    BORDER,
+    SUDDEN_DEATH
   }
 
   private final Source source;

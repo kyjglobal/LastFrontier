@@ -112,6 +112,19 @@ class MatchServiceTest {
   }
 
   @Test
+  void hardLimitCanForceOneTerminalOutcomeOnly() {
+    register("first", 1);
+    register("second", 2);
+    service.start();
+
+    MatchOutcome victory = MatchOutcome.victory(1, java.util.Map.of(1, 1, 2, 1));
+
+    assertTrue(service.forceOutcome(victory));
+    assertFalse(service.forceOutcome(MatchOutcome.draw(java.util.Map.of())));
+    assertEquals(victory, service.getOutcome());
+  }
+
+  @Test
   void eliminatingAnEntireDownedTeamCalculatesOutcomeOnceAfterTheBatch() {
     Participant first = participants.registerInitial(UUID.randomUUID(), "first", 1);
     Participant second = participants.registerInitial(UUID.randomUUID(), "second", 1);

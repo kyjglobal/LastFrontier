@@ -30,6 +30,7 @@ import org.plugin.lastfrontier.participant.ParticipantRegistry;
 import org.plugin.lastfrontier.participant.ParticipantState;
 import org.plugin.lastfrontier.ui.ActionBarOverrideProvider;
 import org.plugin.lastfrontier.ui.UiMessage;
+import org.plugin.lastfrontier.statistics.CombatStatisticsService;
 
 /** Connects downed timers and revive progress to Bukkit players and match elimination. */
 public final class DownedCoordinator implements ActionBarOverrideProvider {
@@ -42,6 +43,7 @@ public final class DownedCoordinator implements ActionBarOverrideProvider {
   private final MatchCoordinator matchCoordinator;
   private final CombatCoordinator combatCoordinator;
   private final GameTaskRegistry taskRegistry;
+  private final CombatStatisticsService statistics;
   private final DownedService service;
   private final DownedPlayerStateController playerStateController;
   private final TaCZDownedActionController taczActionController;
@@ -58,13 +60,15 @@ public final class DownedCoordinator implements ActionBarOverrideProvider {
       MatchCoordinator matchCoordinator,
       CombatCoordinator combatCoordinator,
       GameTaskRegistry taskRegistry,
-      DownedPoseController poseController) {
+      DownedPoseController poseController,
+      CombatStatisticsService statistics) {
     this.plugin = Objects.requireNonNull(plugin, "plugin");
     this.settings = Objects.requireNonNull(settings, "settings");
     this.participants = Objects.requireNonNull(participants, "participants");
     this.matchCoordinator = Objects.requireNonNull(matchCoordinator, "matchCoordinator");
     this.combatCoordinator = Objects.requireNonNull(combatCoordinator, "combatCoordinator");
     this.taskRegistry = Objects.requireNonNull(taskRegistry, "taskRegistry");
+    this.statistics = Objects.requireNonNull(statistics, "statistics");
     this.service = new DownedService(settings);
     this.playerStateController =
         new DownedPlayerStateController(
@@ -281,6 +285,7 @@ public final class DownedCoordinator implements ActionBarOverrideProvider {
     if (!service.putDown(target.getUniqueId(), attackerId)) {
       return false;
     }
+    statistics.recordDown(attackerId, target.getUniqueId());
     participant.setState(ParticipantState.DOWNED);
     if (applyPlayerState && !target.isDead()) {
       applyDownedPlayerState(target, true);
@@ -318,6 +323,11 @@ public final class DownedCoordinator implements ActionBarOverrideProvider {
       Player target = Bukkit.getPlayer(targetId);
       if (target != null && target.isOnline()) {
         restorePlayerState(target);
+      }
+    }
+    for (UUID targetId : targetIds) {
+      if (matchCoordinator.canEliminate(targetId)) {
+        statistics.recordElimination(rewardIds.get(targetId), targetId);
       }
     }
     EliminationBatchResult result = matchCoordinator.eliminateAll(targetIds);

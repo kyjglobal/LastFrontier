@@ -18,6 +18,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 import org.plugin.lastfrontier.participant.Participant;
 import org.plugin.lastfrontier.participant.ParticipantRegistry;
 import org.plugin.lastfrontier.participant.ParticipantState;
+import org.plugin.lastfrontier.statistics.CombatStatisticsService;
 
 /** Applies participant health, damage balancing and kill rewards. */
 public final class CombatCoordinator {
@@ -28,6 +29,7 @@ public final class CombatCoordinator {
   private final CombatRules rules;
   private final CombatAttackerResolver attackerResolver = new CombatAttackerResolver();
   private final Random random;
+  private final CombatStatisticsService statistics;
   private final Map<UUID, Double> originalMaximumHealthBases = new HashMap<>();
   private int reducedDamageEvents;
   private int rewardedKills;
@@ -38,11 +40,21 @@ public final class CombatCoordinator {
       CombatSettings settings,
       ParticipantRegistry participants,
       Random random) {
+    this(plugin, settings, participants, random, new CombatStatisticsService());
+  }
+
+  public CombatCoordinator(
+      JavaPlugin plugin,
+      CombatSettings settings,
+      ParticipantRegistry participants,
+      Random random,
+      CombatStatisticsService statistics) {
     this.plugin = Objects.requireNonNull(plugin, "plugin");
     this.settings = Objects.requireNonNull(settings, "settings");
     this.participants = Objects.requireNonNull(participants, "participants");
     this.rules = new CombatRules(settings);
     this.random = Objects.requireNonNull(random, "random");
+    this.statistics = Objects.requireNonNull(statistics, "statistics");
   }
 
   public void prepareGame() {
@@ -50,6 +62,7 @@ public final class CombatCoordinator {
       throw new IllegalStateException("Combat runtime is already prepared");
     }
     prepared = true;
+    statistics.prepare(participants.all());
     for (Participant participant : participants.all()) {
       if (participant.getState() != ParticipantState.ALIVE || !participant.isConnected()) {
         continue;
@@ -87,6 +100,20 @@ public final class CombatCoordinator {
     return attackerResolver.resolvePlayer(event);
   }
 
+  public boolean recordParticipantDamage(EntityDamageEvent event) {
+    if (!prepared || event.isCancelled() || !(event.getEntity() instanceof Player target)) {
+      return false;
+    }
+    Player attacker = attackerResolver.resolvePlayer(event).orElse(null);
+    if (attacker == null || attacker.getUniqueId().equals(target.getUniqueId())) {
+      return false;
+    }
+    double remainingHealth = target.getHealth() + target.getAbsorptionAmount();
+    double actualDamage = Math.min(Math.max(0.0, event.getFinalDamage()), remainingHealth);
+    return statistics.recordDamage(
+        attacker.getUniqueId(), target.getUniqueId(), actualDamage);
+  }
+
   public boolean rewardKill(Player killer) {
     if (!prepared || !isActiveParticipant(killer)) {
       return false;
@@ -120,6 +147,7 @@ public final class CombatCoordinator {
     originalMaximumHealthBases.clear();
     reducedDamageEvents = 0;
     rewardedKills = 0;
+    statistics.resetActive();
     prepared = false;
   }
 

@@ -8,6 +8,7 @@ import org.plugin.lastfrontier.border.BorderUiState;
 import org.plugin.lastfrontier.border.BorderZone;
 import org.plugin.lastfrontier.match.MatchOutcome;
 import org.plugin.lastfrontier.match.MatchOutcomeType;
+import org.plugin.lastfrontier.match.MatchTimeUiState;
 import org.plugin.lastfrontier.participant.ParticipantState;
 
 /** Pure formatting rules for action bar and sidebar content. */
@@ -23,12 +24,37 @@ public final class GameUiComposer {
       boolean outsideNextBorder,
       boolean outsideCurrentBorder,
       boolean showCurrentBorderWarning) {
+    return compose(
+        viewerState,
+        alivePlayers,
+        aliveTeams,
+        border,
+        outcome,
+        endDelaySeconds,
+        outsideNextBorder,
+        outsideCurrentBorder,
+        showCurrentBorderWarning,
+        MatchTimeUiState.inactive());
+  }
+
+  public UiFrame compose(
+      ParticipantState viewerState,
+      int alivePlayers,
+      int aliveTeams,
+      BorderUiState border,
+      MatchOutcome outcome,
+      int endDelaySeconds,
+      boolean outsideNextBorder,
+      boolean outsideCurrentBorder,
+      boolean showCurrentBorderWarning,
+      MatchTimeUiState matchTime) {
     if (outcome.isTerminal()) {
       return resultFrame(alivePlayers, aliveTeams, border, outcome, endDelaySeconds);
     }
 
-    String phaseName = phaseName(border.phase());
-    String time = formatDuration(border.remainingSeconds());
+    String phaseName = matchTime.suddenDeath() ? "서든데스" : phaseName(border.phase());
+    String time =
+        formatDuration(matchTime.suddenDeath() ? matchTime.remainingSeconds() : border.remainingSeconds());
     UiMessage actionBar;
     Optional<String> centerWarning = Optional.empty();
     if (viewerState == ParticipantState.ELIMINATED
@@ -36,6 +62,8 @@ public final class GameUiComposer {
       actionBar =
           UiMessage.of(
               gray("관전 중 | 생존 " + alivePlayers + "명 / " + aliveTeams + "팀"));
+    } else if (matchTime.suddenDeath()) {
+      actionBar = suddenDeathActionBar(matchTime);
     } else {
       actionBar = borderActionBar(border, outsideNextBorder);
       if (outsideCurrentBorder && showCurrentBorderWarning) {
@@ -47,6 +75,23 @@ public final class GameUiComposer {
         actionBar,
         centerWarning,
         sidebar(alivePlayers, aliveTeams, border, phaseName, time, null));
+  }
+
+  private UiMessage suddenDeathActionBar(MatchTimeUiState matchTime) {
+    return UiMessage.of(
+        darkRed("서든데스"),
+        white(" | "),
+        gray("경기 종료까지: "),
+        lightRed(formatDuration(matchTime.remainingSeconds())),
+        white(" | "),
+        gray("초당 피해: "),
+        lightRed(formatPercent(matchTime.damagePercent()) + "%"));
+  }
+
+  private String formatPercent(double value) {
+    return value == Math.rint(value)
+        ? Long.toString(Math.round(value))
+        : String.format("%.1f", value);
   }
 
   public static String formatDuration(long seconds) {
@@ -165,7 +210,7 @@ public final class GameUiComposer {
     lines.add("생존: " + alivePlayers + "명 / " + aliveTeams + "팀");
     lines.add("자기장: " + border.stageNumber() + " / " + border.stageCount());
     lines.add("상태: " + phaseName);
-    if (border.phase() != BorderPhase.COMPLETE) {
+    if (border.phase() != BorderPhase.COMPLETE || "서든데스".equals(phaseName)) {
       lines.add("남은 시간: " + time);
     }
     lines.add("크기: " + Math.round(border.currentZone().size()) + "블록");

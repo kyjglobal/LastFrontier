@@ -11,6 +11,7 @@ import org.plugin.lastfrontier.border.BorderPoint;
 import org.plugin.lastfrontier.border.BorderUiState;
 import org.plugin.lastfrontier.border.BorderZone;
 import org.plugin.lastfrontier.match.MatchOutcome;
+import org.plugin.lastfrontier.match.MatchTimeUiState;
 import org.plugin.lastfrontier.participant.ParticipantState;
 
 class GameUiComposerTest {
@@ -140,6 +141,29 @@ class GameUiComposerTest {
 
     assertEquals("자기장 크기: 10 | 최종 자기장 | 자기장 중앙: (10, 20)", finalFrame.actionBar().plainText());
     assertEquals("2팀 승리 | 10초 후 로비 복귀", victory.actionBar().plainText());
+  }
+
+  @Test
+  void suddenDeathOverridesBorderDetailsAndShowsHardLimitCountdown() {
+    UiFrame frame =
+        composer.compose(
+            ParticipantState.ALIVE,
+            4,
+            2,
+            waitingBorder(),
+            MatchOutcome.inProgress(Map.of(1, 2, 2, 2)),
+            10,
+            true,
+            true,
+            true,
+            new MatchTimeUiState(true, 92, 5.0));
+
+    assertEquals(
+        "서든데스 | 경기 종료까지: 01:32 | 초당 피해: 5%",
+        frame.actionBar().plainText());
+    assertTrue(frame.centerWarning().isEmpty());
+    assertTrue(frame.sidebarLines().contains("상태: 서든데스"));
+    assertTrue(frame.sidebarLines().contains("남은 시간: 01:32"));
   }
 
   private UiFrame compose(

@@ -50,6 +50,7 @@ public final class MatchListener implements Listener {
         combatCoordinator
             .resolvePlayerAttacker(event)
             .filter(attacker -> !attacker.getUniqueId().equals(player.getUniqueId()));
+    combatCoordinator.recordParticipantDamage(event);
     event.setCancelled(true);
     downedCoordinator.handleLethalDamage(player, killer);
   }

@@ -27,6 +27,8 @@ public final class MatchCoordinator {
   private final TeamCoordinator teamCoordinator;
   private final GameTaskRegistry taskRegistry;
   private final MatchSettings settings;
+  private final ParticipantRegistry participants;
+  private final MatchTimeoutResolver timeoutResolver = new MatchTimeoutResolver();
   private GameManager gameManager;
   private RegisteredBukkitTask endingTask;
   private Consumer<MatchOutcome> resultListener = ignored -> {};
@@ -41,6 +43,7 @@ public final class MatchCoordinator {
       GameTaskRegistry taskRegistry,
       MatchSettings settings) {
     this.plugin = Objects.requireNonNull(plugin, "plugin");
+    this.participants = Objects.requireNonNull(participants, "participants");
     this.service = new MatchService(participants);
     this.teamCoordinator = Objects.requireNonNull(teamCoordinator, "teamCoordinator");
     this.taskRegistry = Objects.requireNonNull(taskRegistry, "taskRegistry");
@@ -169,6 +172,14 @@ public final class MatchCoordinator {
   }
 
   public MatchOutcome getOutcome() {
+    return service.getOutcome();
+  }
+
+  public MatchOutcome resolveTimeLimit(java.util.Map<UUID, Double> remainingHealthRatios) {
+    MatchOutcome outcome = timeoutResolver.resolve(participants.all(), remainingHealthRatios);
+    if (service.forceOutcome(outcome)) {
+      announceAndScheduleEnd(outcome);
+    }
     return service.getOutcome();
   }
 

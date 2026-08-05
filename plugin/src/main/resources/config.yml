@@ -21,6 +21,23 @@ game:
   max-players: 100
   # Time between announcing the result and restoring the game state. Range: 0-300.
   end-delay-seconds: 10
+  # The game is always resolved by this time. 1200 seconds = 20 minutes.
+  maximum-duration-seconds: 1200
+  sudden-death:
+    enabled: true
+    # Begins two minutes before the hard limit.
+    start-at-seconds: 1080
+    # Global maximum-health damage application interval.
+    damage-interval-ticks: 20
+    stages:
+      - elapsed-seconds: 0
+        damage-percent: 2.5
+      - elapsed-seconds: 30
+        damage-percent: 5.0
+      - elapsed-seconds: 60
+        damage-percent: 10.0
+      - elapsed-seconds: 90
+        damage-percent: 20.0
 
 worlds:
   lobby:

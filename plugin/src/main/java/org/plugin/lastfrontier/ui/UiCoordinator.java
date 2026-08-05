@@ -24,6 +24,7 @@ import org.plugin.lastfrontier.game.GameTaskRegistry;
 import org.plugin.lastfrontier.match.MatchCoordinator;
 import org.plugin.lastfrontier.match.MatchOutcome;
 import org.plugin.lastfrontier.match.MatchOutcomeType;
+import org.plugin.lastfrontier.match.MatchTimeCoordinator;
 import org.plugin.lastfrontier.message.GameFlowMessages;
 import org.plugin.lastfrontier.participant.Participant;
 import org.plugin.lastfrontier.participant.ParticipantRegistry;
@@ -49,6 +50,7 @@ public final class UiCoordinator {
   private final ParticipantRegistry participants;
   private final TeamCoordinator teamCoordinator;
   private final MatchCoordinator matchCoordinator;
+  private final MatchTimeCoordinator matchTimeCoordinator;
   private final GameTaskRegistry taskRegistry;
   private final UiSettings settings;
   private final GameUiComposer composer = new GameUiComposer();
@@ -69,6 +71,7 @@ public final class UiCoordinator {
       ParticipantRegistry participants,
       TeamCoordinator teamCoordinator,
       MatchCoordinator matchCoordinator,
+      MatchTimeCoordinator matchTimeCoordinator,
       GameTaskRegistry taskRegistry,
       UiSettings settings) {
     this.plugin = Objects.requireNonNull(plugin, "plugin");
@@ -76,6 +79,8 @@ public final class UiCoordinator {
     this.participants = Objects.requireNonNull(participants, "participants");
     this.teamCoordinator = Objects.requireNonNull(teamCoordinator, "teamCoordinator");
     this.matchCoordinator = Objects.requireNonNull(matchCoordinator, "matchCoordinator");
+    this.matchTimeCoordinator =
+        Objects.requireNonNull(matchTimeCoordinator, "matchTimeCoordinator");
     this.taskRegistry = Objects.requireNonNull(taskRegistry, "taskRegistry");
     this.settings = Objects.requireNonNull(settings, "settings");
   }
@@ -324,7 +329,8 @@ public final class UiCoordinator {
             matchCoordinator.getEndDelaySeconds(),
             false,
             false,
-            false);
+            false,
+            matchTimeCoordinator.uiState());
     updateSidebar(commonFrame.sidebarLines());
 
     for (Participant participant : participants.all()) {
@@ -380,7 +386,8 @@ public final class UiCoordinator {
               matchCoordinator.getEndDelaySeconds(),
               outsideNextBorder,
               outsideCurrentBorder,
-              showCurrentBorderWarning);
+              showCurrentBorderWarning,
+              matchTimeCoordinator.uiState());
       UiMessage actionBar =
           outcome.isTerminal()
               ? frame.actionBar()

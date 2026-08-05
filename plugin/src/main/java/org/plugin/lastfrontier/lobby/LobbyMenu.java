@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Consumer;
+import java.util.function.BooleanSupplier;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.Material;
@@ -47,6 +48,8 @@ public final class LobbyMenu implements Listener {
 
   private final LobbyCoordinator coordinator;
   private Consumer<Player> stationMover = ignored -> {};
+  private BooleanSupplier hasLastResult = () -> false;
+  private Consumer<Player> lastResultOpener = ignored -> {};
 
   public LobbyMenu(LobbyCoordinator coordinator) {
     this.coordinator = Objects.requireNonNull(coordinator, "coordinator");
@@ -55,6 +58,12 @@ public final class LobbyMenu implements Listener {
 
   public void bindStationMover(Consumer<Player> stationMover) {
     this.stationMover = Objects.requireNonNull(stationMover, "stationMover");
+  }
+
+  public void bindLastResult(
+      BooleanSupplier hasLastResult, Consumer<Player> lastResultOpener) {
+    this.hasLastResult = Objects.requireNonNull(hasLastResult, "hasLastResult");
+    this.lastResultOpener = Objects.requireNonNull(lastResultOpener, "lastResultOpener");
   }
 
   /** Clicking the physical station is the player's join action; no join command or extra button. */
@@ -122,6 +131,9 @@ public final class LobbyMenu implements Listener {
       return;
     } else if (slot == 22) {
       result = coordinator.toggleReady(player);
+    } else if (slot == 24 && hasLastResult.getAsBoolean()) {
+      lastResultOpener.accept(player);
+      return;
     } else if (slot == 26) {
       result = coordinator.leave(player);
       if (result == null) {
@@ -255,6 +267,15 @@ public final class LobbyMenu implements Listener {
                         ? ChatColor.GRAY + "랜덤 팀 배정으로 준비합니다."
                         : ChatColor.GRAY + "선택한 팀으로 준비합니다."),
             ready));
+    if (hasLastResult.getAsBoolean()) {
+      inventory.setItem(
+          24,
+          item(
+              Material.BOOK,
+              ChatColor.GOLD + "지난 경기 결과",
+              List.of(ChatColor.GRAY + "팀별 피해량, 처치, 기절 기록을 확인합니다."),
+              false));
+    }
     inventory.setItem(
         26,
         item(

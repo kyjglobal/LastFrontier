@@ -36,6 +36,13 @@ public final class CombatListener implements Listener {
   }
 
   @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+  public void onParticipantDamageRecorded(EntityDamageEvent event) {
+    if (gameManager.getState() == GameState.RUNNING) {
+      combatCoordinator.recordParticipantDamage(event);
+    }
+  }
+
+  @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
   public void onNonPlayerDeath(EntityDeathEvent event) {
     if (gameManager.getState() != GameState.RUNNING || event.getEntity() instanceof Player) {
       return;

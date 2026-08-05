@@ -79,6 +79,15 @@ public final class MatchService {
     return outcome;
   }
 
+  public boolean forceOutcome(MatchOutcome forcedOutcome) {
+    Objects.requireNonNull(forcedOutcome, "forcedOutcome");
+    if (outcome.isTerminal() || !forcedOutcome.isTerminal()) {
+      return false;
+    }
+    outcome = forcedOutcome;
+    return true;
+  }
+
   private Map<Integer, Integer> aliveByTeam() {
     Map<Integer, Integer> counts = new LinkedHashMap<>();
     for (Participant participant : participants.all()) {
