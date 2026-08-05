@@ -35,6 +35,8 @@ class BorderSettingsTest {
     assertEquals(5, settings.particleWall().intervalTicks());
     assertEquals(64.0, settings.particleWall().renderDistance());
     assertEquals(24.0, settings.particleWall().wallHeight());
+    assertEquals(8, settings.particleWall().accentParticlesPerSegment());
+    assertEquals(1.2F, settings.particleWall().accentParticleSize());
   }
 
   @Test

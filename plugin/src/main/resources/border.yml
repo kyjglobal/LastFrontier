@@ -15,7 +15,7 @@ damage-interval-ticks: 20
 # Each full current-border-size / 4 outside the edge adds this maximum-health percentage.
 distance-damage-percent-per-quarter: 0.25
 
-# The shrinking combat zone is passable and rendered per-player with red dust particles.
+# The shrinking combat zone is passable and rendered with electric-blue dust plus white highlights.
 # Only the initial 2500 x 2500 map boundary remains a physical vanilla world border.
 particle-wall:
   enabled: true
@@ -26,6 +26,8 @@ particle-wall:
   wall-height: 24.0
   vertical-center-offset: 2.0
   particle-size: 2.2
+  accent-particles-per-segment: 8
+  accent-particle-size: 1.2
 
 # shrink-seconds is the synchronized center-move and size-change time to the next stage.
 stages:

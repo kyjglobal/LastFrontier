@@ -11,10 +11,12 @@ public record BorderParticleSettings(
     int particlesPerSegment,
     double wallHeight,
     double verticalCenterOffset,
-    float particleSize) {
+    float particleSize,
+    int accentParticlesPerSegment,
+    float accentParticleSize) {
 
   public static final BorderParticleSettings DEFAULTS =
-      new BorderParticleSettings(true, 5, 64.0, 6.0, 36, 24.0, 2.0, 2.2F);
+      new BorderParticleSettings(true, 5, 64.0, 6.0, 36, 24.0, 2.0, 2.2F, 8, 1.2F);
 
   public BorderParticleSettings {
     if (intervalTicks < 1 || intervalTicks > 200) {
@@ -29,6 +31,11 @@ public record BorderParticleSettings(
     validateFiniteRange(wallHeight, 4.0, 128.0, "wall-height");
     validateFiniteRange(verticalCenterOffset, -64.0, 64.0, "vertical-center-offset");
     validateFiniteRange(particleSize, 0.1, 4.0, "particle-size");
+    if (accentParticlesPerSegment < 0 || accentParticlesPerSegment > 100) {
+      throw new IllegalArgumentException(
+          "particle-wall accent-particles-per-segment must be between 0 and 100");
+    }
+    validateFiniteRange(accentParticleSize, 0.1, 4.0, "accent-particle-size");
   }
 
   static BorderParticleSettings from(YamlConfiguration configuration) {
@@ -43,7 +50,12 @@ public record BorderParticleSettings(
         configuration.getDouble(root + "wall-height", defaults.wallHeight()),
         configuration.getDouble(
             root + "vertical-center-offset", defaults.verticalCenterOffset()),
-        (float) configuration.getDouble(root + "particle-size", defaults.particleSize()));
+        (float) configuration.getDouble(root + "particle-size", defaults.particleSize()),
+        configuration.getInt(
+            root + "accent-particles-per-segment", defaults.accentParticlesPerSegment()),
+        (float)
+            configuration.getDouble(
+                root + "accent-particle-size", defaults.accentParticleSize()));
   }
 
   private static void validateFiniteRange(double value, double minimum, double maximum, String name) {

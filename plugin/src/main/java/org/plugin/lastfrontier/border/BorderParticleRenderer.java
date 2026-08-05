@@ -11,14 +11,17 @@ import org.bukkit.entity.Player;
 final class BorderParticleRenderer {
 
   private static final double NORMAL_SPREAD = 0.02;
-  private static final Color BORDER_RED = Color.fromRGB(255, 35, 35);
+  private static final Color BORDER_BLUE = Color.fromRGB(40, 150, 255);
+  private static final Color ACCENT_WHITE = Color.fromRGB(255, 255, 255);
 
   private final BorderParticleSettings settings;
-  private final Particle.DustOptions dust;
+  private final Particle.DustOptions primaryDust;
+  private final Particle.DustOptions accentDust;
 
   BorderParticleRenderer(BorderParticleSettings settings) {
     this.settings = Objects.requireNonNull(settings, "settings");
-    this.dust = new Particle.DustOptions(BORDER_RED, settings.particleSize());
+    this.primaryDust = new Particle.DustOptions(BORDER_BLUE, settings.particleSize());
+    this.accentDust = new Particle.DustOptions(ACCENT_WHITE, settings.accentParticleSize());
   }
 
   void render(Player player, BorderZone zone) {
@@ -103,17 +106,48 @@ final class BorderParticleRenderer {
       double z,
       double spreadX,
       double spreadZ) {
-    player.spawnParticle(
-        Particle.REDSTONE,
+    spawnDust(
+        player,
         x,
         y,
         z,
         settings.particlesPerSegment(),
         spreadX,
+        spreadZ,
+        primaryDust);
+    if (settings.accentParticlesPerSegment() > 0) {
+      spawnDust(
+          player,
+          x,
+          y,
+          z,
+          settings.accentParticlesPerSegment(),
+          spreadX,
+          spreadZ,
+          accentDust);
+    }
+  }
+
+  private void spawnDust(
+      Player player,
+      double x,
+      double y,
+      double z,
+      int count,
+      double spreadX,
+      double spreadZ,
+      Particle.DustOptions options) {
+    player.spawnParticle(
+        Particle.REDSTONE,
+        x,
+        y,
+        z,
+        count,
+        spreadX,
         settings.wallHeight() / 6.0,
         spreadZ,
         0.0,
-        dust);
+        options);
   }
 
   private double wallCenterY(World world, double playerY) {
