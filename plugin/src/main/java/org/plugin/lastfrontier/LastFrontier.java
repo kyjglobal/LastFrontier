@@ -180,6 +180,7 @@ public final class LastFrontier extends JavaPlugin {
             borderCoordinator.prepareGame(new BorderPoint(region.centerX(), region.centerZ()));
             BorderPoint initialCenter = borderCoordinator.getInitialCenter();
             teamCoordinator.prepareGame(initialCenter.x(), initialCenter.z());
+            borderCoordinator.synchronizeParticipantsNextTick();
             combatCoordinator.prepareGame();
             lootCrateCoordinator.prepareGame();
             downedCoordinator.prepareGame();
@@ -307,7 +308,9 @@ public final class LastFrontier extends JavaPlugin {
     getServer()
         .getPluginManager()
         .registerEvents(
-            new ParticipantListener(gameManager, teamCoordinator, recoveryCoordinator), this);
+            new ParticipantListener(
+                gameManager, teamCoordinator, recoveryCoordinator, borderCoordinator),
+            this);
     getServer()
         .getPluginManager()
         .registerEvents(new WorldRoutingListener(gameManager, matchWorldCoordinator), this);

@@ -35,6 +35,8 @@ public final class BorderCoordinator {
   private final Random random;
   private final BorderPlanner planner = new BorderPlanner();
   private final BorderDamageModel damageModel = new BorderDamageModel();
+  private final BorderClientStateFactory clientStateFactory = new BorderClientStateFactory();
+  private final BorderClientSynchronizer clientSynchronizer;
   private final ManagedEnvironmentalDamageApplier damageApplier =
       new ManagedEnvironmentalDamageApplier();
   private World world;
@@ -59,6 +61,7 @@ public final class BorderCoordinator {
     this.taskRegistry = Objects.requireNonNull(taskRegistry, "taskRegistry");
     this.participants = Objects.requireNonNull(participants, "participants");
     this.random = Objects.requireNonNull(random, "random");
+    this.clientSynchronizer = BorderClientSynchronizerFactory.create(plugin);
   }
 
   public void prepareGame() {
@@ -139,6 +142,7 @@ public final class BorderCoordinator {
     border.setCenter(update.center().x(), update.center().z());
     border.setSize(update.currentSize());
     logger.info("World border was forced to the next stage. " + statusSummary());
+    synchronizeParticipants();
     notifyStageChanged();
     if (update.isComplete() && ticker != null) {
       ticker.cancel();
@@ -225,7 +229,7 @@ public final class BorderCoordinator {
             .orElse("next=none");
     return String.format(
         Locale.ROOT,
-        "border=%d/%d %s size=%.1f center=(%.1f,%.1f) remaining=%ds damage=%.3f%%+%.2f%%/quarter %s",
+        "border=%d/%d %s size=%.1f center=(%.1f,%.1f) remaining=%ds damage=%.3f%%+%.2f%%/quarter sync=%s %s",
         status.stageNumber(),
         status.stageCount(),
         status.phase(),
@@ -235,7 +239,34 @@ public final class BorderCoordinator {
         remainingSeconds,
         damageStage(status).outsideDamagePercent(),
         settings.distanceDamagePercentPerQuarter(),
+        clientSynchronizer.implementationName(),
         next);
+  }
+
+  /** Resends the full border after world-change packets have reached each participant. */
+  public void synchronizeParticipantsNextTick() {
+    requirePrepared();
+    Bukkit.getScheduler()
+        .runTask(
+            plugin,
+            () -> {
+              if (prepared && runtime != null && world != null) {
+                synchronizeParticipants();
+              }
+            });
+  }
+
+  /** Resends the full border to a reconnecting participant after the join is complete. */
+  public void synchronizePlayerNextTick(Player player) {
+    Objects.requireNonNull(player, "player");
+    Bukkit.getScheduler()
+        .runTask(
+            plugin,
+            () -> {
+              if (prepared && runtime != null && world != null) {
+                synchronizePlayer(player);
+              }
+            });
   }
 
   public Optional<BorderUiState> uiState() {
@@ -302,10 +333,36 @@ public final class BorderCoordinator {
       logger.info("World border entered stage " + update.stageNumber() + ". " + statusSummary());
       notifyStageChanged();
     }
+    if (update.transitionStarted() || update.stageChanged()) {
+      synchronizeParticipants();
+    }
     if (update.isComplete()) {
       logger.info("World border reached its final stage. Automatic progression stopped.");
     }
     return update.isComplete();
+  }
+
+  private void synchronizeParticipants() {
+    for (Participant participant : participants.all()) {
+      Player player = Bukkit.getPlayer(participant.getUniqueId());
+      if (player != null && player.isOnline()) {
+        synchronizePlayer(player);
+      }
+    }
+  }
+
+  private void synchronizePlayer(Player player) {
+    if (!player.isOnline() || world == null || !player.getWorld().equals(world)) {
+      return;
+    }
+    try {
+      clientSynchronizer.synchronize(player, clientStateFactory.create(runtime, settings));
+    } catch (RuntimeException exception) {
+      logger.log(
+          Level.WARNING,
+          "Failed to synchronize the world border for " + player.getName() + '.',
+          exception);
+    }
   }
 
   private void tickDamage() {

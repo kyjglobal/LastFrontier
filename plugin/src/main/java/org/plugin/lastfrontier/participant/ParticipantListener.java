@@ -5,6 +5,7 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.plugin.lastfrontier.border.BorderCoordinator;
 import org.plugin.lastfrontier.game.GameManager;
 import org.plugin.lastfrontier.management.RecoveryCoordinator;
 import org.plugin.lastfrontier.team.TeamCoordinator;
@@ -15,14 +16,17 @@ public final class ParticipantListener implements Listener {
   private final GameManager gameManager;
   private final TeamCoordinator teamCoordinator;
   private final RecoveryCoordinator recoveryCoordinator;
+  private final BorderCoordinator borderCoordinator;
 
   public ParticipantListener(
       GameManager gameManager,
       TeamCoordinator teamCoordinator,
-      RecoveryCoordinator recoveryCoordinator) {
+      RecoveryCoordinator recoveryCoordinator,
+      BorderCoordinator borderCoordinator) {
     this.gameManager = gameManager;
     this.teamCoordinator = teamCoordinator;
     this.recoveryCoordinator = recoveryCoordinator;
+    this.borderCoordinator = borderCoordinator;
   }
 
   @EventHandler(priority = EventPriority.LOWEST)
@@ -32,6 +36,9 @@ public final class ParticipantListener implements Listener {
       recoveryCoordinator.captureIfActive(event.getPlayer());
     }
     teamCoordinator.handleJoin(event.getPlayer(), gameManager.getState().isActive());
+    if (gameManager.getState().isActive()) {
+      borderCoordinator.synchronizePlayerNextTick(event.getPlayer());
+    }
   }
 
   @EventHandler
