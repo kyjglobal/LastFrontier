@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="LastFrontier는 자기장, 보급, 팀원 구조를 갖춘 Minecraft 팀 배틀로얄 서버 플러그인입니다.">
+  <meta name="theme-color" content="#131615">
+  <title>LastFrontier — Minecraft 팀 배틀로얄</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body id="top">
+  <a class="skip-link" href="#main">본문으로 이동</a>
+  <header class="site-header">
+    <div class="shell header-inner">
+      <a class="wordmark" href="#top">
+        <span class="emblem" aria-hidden="true"></span>
+        LastFrontier
+      </a>
+      <nav aria-label="주 메뉴">
+        <a href="#gameplay">경기 방식</a>
+        <a href="#installation">설치</a>
+        <a class="repository-link" href="https://github.com/kyjglobal/LastFrontier">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero" aria-labelledby="hero-title">
+      <img class="hero-image" src="./assets/frontier-valley.webp" alt="" fetchpriority="high">
+      <div class="shell hero-inner">
+        <div class="hero-copy">
+          <p class="label hero-label">MINECRAFT TEAM BATTLE ROYALE</p>
+          <h1 id="hero-title">Last<span>Frontier</span></h1>
+          <p class="hero-subtitle">좁아지는 전장에서<br>팀으로 살아남아라.</p>
+          <p class="hero-description">보급을 찾아 안전 구역으로 이동하고, 기절한 팀원을 구조하세요. LastFrontier는 Minecraft 팀 배틀로얄 경기를 운영하는 서버 플러그인입니다.</p>
+          <div class="actions">
+            <a class="button button-primary" href="#gameplay">경기 방식 보기</a>
+            <a class="button button-secondary" href="https://github.com/kyjglobal/LastFrontier">GitHub에서 보기</a>
+          </div>
+        </div>
+        <p class="art-caption">콘셉트 일러스트</p>
+      </div>
+    </section>
+
+    <div class="match-facts">
+      <dl class="shell facts-inner">
+        <div>
+          <dt>기본 팀 구성</dt>
+          <dd>2<small>팀</small></dd>
+        </div>
+        <div>
+          <dt>기본 경기 제한</dt>
+          <dd>20<small>분</small></dd>
+        </div>
+        <div>
+          <dt>대상 Minecraft 버전</dt>
+          <dd>1.20.1</dd>
+        </div>
+      </dl>
+    </div>
+
+    <section id="gameplay" class="shell gameplay" aria-labelledby="gameplay-title">
+      <div class="section-intro">
+        <p class="label">HOW TO PLAY</p>
+        <h2 id="gameplay-title">한 판은 이렇게<br> 진행됩니다.</h2>
+        <p>로비에서 팀을 꾸리는 순간부터 서든데스까지, 생존을 위해 팀과 함께 움직이세요.</p>
+      </div>
+      <div class="round-flow">
+        <details name="round-flow" open>
+          <summary><span class="step">01</span><span>로비에서 팀 준비</span><span class="toggle" aria-hidden="true"></span></summary>
+          <p>로비의 준비 단말기를 우클릭해 참가하세요. 팀을 직접 선택하거나 자동으로 배정받을 수 있으며, 참가자가 모두 준비하면 경기 시작 카운트다운이 진행됩니다.</p>
+        </details>
+        <details name="round-flow">
+          <summary><span class="step">02</span><span>자기장 이동과 보급 추적</span><span class="toggle" aria-hidden="true"></span></summary>
+          <p>자기장은 단계적으로 좁아지며 구역 밖에서는 피해를 받습니다. 나침반을 우클릭해 안전 구역이나 보급을 추적하세요. 보급 지점은 붉은 연막으로 표시됩니다.</p>
+        </details>
+        <details name="round-flow">
+          <summary><span class="step">03</span><span>기절한 팀원 구조</span><span class="toggle" aria-hidden="true"></span></summary>
+          <p>기절한 팀원 가까이에서 우클릭하면 구조를 시작합니다. 구조 진행 상황은 보스바에 표시됩니다. 최종 탈락한 플레이어는 전리품 상자를 남깁니다.</p>
+        </details>
+        <details name="round-flow">
+          <summary><span class="step">04</span><span>서든데스와 경기 결과</span><span class="toggle" aria-hidden="true"></span></summary>
+          <p>마지막까지 살아남은 팀이 승리합니다. 기본 설정에서는 18분에 서든데스가 시작됩니다. 20분까지 여러 팀이 남으면 생존 인원과 체력으로 결과를 판정합니다. 로비에서 팀·개인별 피해량, 처치, 기절 기록을 볼 수 있습니다.</p>
+        </details>
+      </div>
+    </section>
+
+    <section id="installation" class="installation" aria-labelledby="installation-title">
+      <div class="shell install-inner">
+        <div class="section-intro">
+          <p class="label">SERVER SETUP</p>
+          <h2 id="installation-title">내 서버에서 시작하기</h2>
+          <p>JDK 17로 플러그인을 빌드한 뒤 Minecraft 1.20.1용 Arclight 서버에 설치하세요.</p>
+          <div class="actions">
+            <a class="button button-primary" href="https://github.com/kyjglobal/LastFrontier">GitHub 저장소 열기</a>
+          </div>
+        </div>
+        <ol class="install-steps">
+          <li>
+            <h3>플러그인 빌드</h3>
+            <p>저장소의 <code>plugin/</code> 폴더에서 실행합니다.</p>
+            <dl class="build-commands">
+              <div><dt>Windows</dt><dd><code>.\gradlew.bat build</code></dd></div>
+              <div><dt>macOS / Linux</dt><dd><code>./gradlew build</code></dd></div>
+            </dl>
+          </li>
+          <li>
+            <h3>JAR 설치 및 서버 시작</h3>
+            <p><code>plugin/build/libs/LastFrontier.jar</code>를 서버의 <code>plugins/</code>에 복사하고 서버를 시작합니다. 운영자는 <code>/lf status</code>로 경기 상태를 확인할 수 있습니다.</p>
+          </li>
+        </ol>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="shell footer-inner">
+      <a class="wordmark" href="#top"><span class="emblem" aria-hidden="true"></span>LastFrontier</a>
+      <a href="https://github.com/kyjglobal/LastFrontier">소스 코드</a>
+    </div>
+  </footer>
+</body>
+</html>
