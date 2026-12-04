@@ -1,0 +1,61 @@
+# LastFrontier world border configuration.
+# The stage values preserve the effective behavior of the original Skript.
+
+initial-center:
+  min-x: -1000.0
+  max-x: 1000.0
+  min-z: -1000.0
+  max-z: 1000.0
+
+warning-distance: 5
+warning-time-seconds: 15
+
+# Vanilla distance-based border damage is disabled. Custom damage runs at this interval.
+damage-interval-ticks: 20
+# Each full current-border-size / 4 outside the edge adds this maximum-health percentage.
+distance-damage-percent-per-quarter: 0.0625
+
+# The shrinking combat zone is passable and rendered with electric-blue dust plus white highlights.
+# Only the initial 2500 x 2500 map boundary remains a physical vanilla world border.
+particle-wall:
+  enabled: true
+  interval-ticks: 5
+  render-distance: 64.0
+  segment-length: 6.0
+  particles-per-segment: 36
+  wall-height: 24.0
+  vertical-center-offset: 2.0
+  particle-size: 2.2
+  accent-particles-per-segment: 8
+  accent-particle-size: 1.2
+
+# shrink-seconds is the synchronized center-move and size-change time to the next stage.
+stages:
+  - size: 2500.0
+    wait-seconds: 240
+    shrink-seconds: 90
+    outside-damage-percent: 1.25
+  - size: 1800.0
+    wait-seconds: 150
+    shrink-seconds: 75
+    outside-damage-percent: 1.875
+  - size: 1200.0
+    wait-seconds: 100
+    shrink-seconds: 70
+    outside-damage-percent: 2.5
+  - size: 750.0
+    wait-seconds: 70
+    shrink-seconds: 60
+    outside-damage-percent: 3.75
+  - size: 350.0
+    wait-seconds: 40
+    shrink-seconds: 45
+    outside-damage-percent: 5.0
+  - size: 100.0
+    wait-seconds: 20
+    shrink-seconds: 40
+    outside-damage-percent: 7.5
+  - size: 10.0
+    wait-seconds: 0
+    shrink-seconds: 0
+    outside-damage-percent: 12.5

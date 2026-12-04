@@ -1,8 +1,106 @@
-# LastFrontier base configuration.
-# Feature-specific values will be added as each vertical slice is implemented.
-
 settings:
   debug: false
 
+lobby:
+  # All ready participants automatically start this countdown. Range: 3-60 seconds.
+  countdown-seconds: 5
+  ready-station:
+    # On first boot the station is created beside the lobby spawn and these coordinates are saved.
+    configured: false
+    x: 0.0
+    y: 0.0
+    z: 0.0
+    yaw: 0.0
+
 game:
-  world: world
+  # Disposable world used only while a battle-royale match is active.
+  world: LastFrontier_match
+  # Production default is 2. Set to 0 only for unattended integration-test servers.
+  min-players: 2
+  # Both participant limits support at most 100 players.
+  max-players: 100
+  # Time between announcing the result and restoring the game state. Range: 0-300.
+  end-delay-seconds: 10
+  # The game is always resolved by this time. 1200 seconds = 20 minutes.
+  maximum-duration-seconds: 1200
+  sudden-death:
+    enabled: true
+    # Begins two minutes before the hard limit.
+    start-at-seconds: 1080
+    # Global maximum-health damage application interval.
+    damage-interval-ticks: 20
+    stages:
+      - elapsed-seconds: 0
+        damage-percent: 2.5
+      - elapsed-seconds: 30
+        damage-percent: 5.0
+      - elapsed-seconds: 60
+        damage-percent: 10.0
+      - elapsed-seconds: 90
+        damage-percent: 20.0
+
+worlds:
+  lobby:
+    # Permanent buildable world. This folder is never deleted by the plugin.
+    name: LastFrontier_lobby
+  match:
+    # The first world border is 2500 x 2500 blocks.
+    region-size: 2500
+    # Centers are 4000 blocks apart, leaving a 1500-block gap between regions.
+    region-spacing: 4000
+    # The tenth game recreates the match world and starts again at region 1.
+    matches-before-reset: 9
+
+teams:
+  # Original Skript default: 2 teams. Supported range: 1-16.
+  count: 2
+  # Original teamTP behavior is preserved as a configurable default.
+  starting-experience-levels: 180
+  friendly-fire: true
+  spawn:
+    center-x: 0.0
+    center-z: 0.0
+    # sqrt(750^2 + 750^2): preserves the original +/-750 corner coordinates.
+    radius: 1060.6601717798212
+    angle-offset-degrees: 45.0
+    safe-search-radius: 64
+    vertical-clearance: 2
+
+ui:
+  # Refresh interval for action bar and sidebar. Range: 1-100 ticks.
+  update-ticks: 10
+  action-bar-enabled: true
+  scoreboard-enabled: true
+  next-border-warning-enabled: true
+  # Current-border danger text flashes once per interval. 100 ticks = 5 seconds.
+  border-danger-warning-interval-ticks: 100
+
+combat:
+  # Damage kept when no direct or indirect player attacker can be resolved. Range: 0.0-1.0.
+  non-player-damage-multiplier: 0.5
+  # Multiplies each participant's pre-game base maximum health. Range: >0.0-10.0.
+  maximum-health-multiplier: 2.0
+  kill-rewards:
+    gunpowder:
+      minimum: 1
+      maximum: 3
+    # One shard is granted when the random roll is below this value. Range: 0.0-1.0.
+    amethyst-shard-chance: 0.35
+
+downed:
+  # Damage rate is tuned so a full-health downed participant survives this many seconds.
+  survival-seconds: 60
+  # Each additional down increases damage enough to shorten target survival by this many seconds.
+  survival-stack-penalty-seconds: 10
+  # Repeated downs never target less than this survival time: 60 -> 50 -> 40 -> 30 -> 30.
+  minimum-survival-seconds: 30
+  # Teammates must keep reviving for this many seconds. Range: 1-300.
+  revive-duration-seconds: 5
+  # Maximum distance between reviver and downed teammate. Range: 0.5-10.0.
+  revive-range-blocks: 2.0
+  # Health restored after revival. No post-revive invulnerability is applied. Range: >0.0-1.0.
+  revive-health-ratio: 0.30
+  # Fraction of normal movement speed retained while downed. Range: >0.0-1.0.
+  movement-speed-multiplier: 0.20
+  # Downed state and revive progress update interval. Range: 1-20 ticks.
+  update-ticks: 2

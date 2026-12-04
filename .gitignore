@@ -33,9 +33,11 @@ runs/
 libraries/
 logs/
 crash-reports/
-world/
-world_nether/
-world_the_end/
+/server/world/
+/server/world_nether/
+/server/world_the_end/
+/server/LastFrontier_lobby/
+/server/LastFrontier_match/
 plugins/
 mods/
 config/
